@@ -12,7 +12,7 @@
 
   <div class="form-group">
     <label>
-      Liczba sztuk
+      Naboje w zapasie (poza bronią)
       <input type="number" name="system.quantity" value="{{system.quantity}}" min="0" step="1">
     </label>
   </div>
@@ -54,6 +54,9 @@
   <div class="form-group">
     <label>
       Rodzina kompatybilności
+      {{#if lockedAmmunitionSymbol}}
+      <input type="text" name="system.ammunitionSymbol" value="{{lockedAmmunitionSymbol}}" readonly>
+      {{else}}
       <input
         type="text"
         name="system.ammunitionSymbol"
@@ -61,13 +64,18 @@
         list="{{ammunitionCompatibilityListId}}"
         placeholder="Wybierz albo wpisz nowy symbol"
       >
+      {{/if}}
     </label>
+    {{#if lockedAmmunitionSymbol}}
+    <small>Kaliber: {{lockedAmmunitionLabel}}. Ustalony przez broń, z której otwarto dodawanie amunicji.</small>
+    {{else}}
     <datalist id="{{ammunitionCompatibilityListId}}">
       {{#each ammunitionCompatibilityOptions}}
         <option value="{{this.value}}">{{this.label}}</option>
       {{/each}}
     </datalist>
     <small>Lista podpowiada znane rodziny, ale pozwala także wpisać nową.</small>
+    {{/if}}
   </div>
 
   <h3>Broń wykorzystująca tę amunicję</h3>

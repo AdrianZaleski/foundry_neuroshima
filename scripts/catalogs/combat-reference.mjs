@@ -160,7 +160,7 @@ export const attackDefinitions = [
     "sourceCode": "ATTACK_BUCK",
     "name": "Strzał śrutem",
     "symbol": "V",
-    "description": "Strzał ze śrutówki nie wymaga od strzelca zbyt wiele. Bach - i chmura kulek zmiata wszystko, co stanęło ci na drodze. A oto, co mówią o śrutówkach reguły: \r\nDo 2 metrów strzał ze śrutówki zadaje ranę Krytyczną oraz Draśnięcia. \r\nDo 5 metrów strzał ze śrutówki zadaje ranę Ciężką oraz Draśnięcia. \r\nDo 20 metrów strzał ze śrutówki zadaje tylko Draśnięcia. \r\nTrafienie śrutem powoduje tyle Draśnięć, ile strzelec osiągnął Punktów Sukcesu. \r\nLokacja draśnięć: Pierwsze Draśnięcie w normalny sposób, tzn. zgodnie z wynikiem na kostce. Dla każdego kolejnego trafienia należy zmniejszyć ten wynik o 1. Śrutówki nie posiadają w ogóle punktów Przebicia Pancerza."
+    "description": "Strzał ze śrutówki nie wymaga od strzelca zbyt wiele. Bach - i chmura kulek zmiata wszystko, co stanęło ci na drodze. A oto, co mówią o śrutówkach reguły: \r\nDo 2 metrów strzał ze śrutówki zadaje ranę Krytyczną oraz Draśnięcia. \r\nDo 5 metrów strzał ze śrutówki zadaje ranę Ciężką oraz Draśnięcia. \r\nDo 10 metrów strzał ze śrutówki zadaje ranę Lekką oraz Draśnięcia. \r\nDo 20 metrów strzał ze śrutówki zadaje tylko Draśnięcia. \r\nTrafienie śrutem powoduje tyle Draśnięć, ile strzelec osiągnął Punktów Sukcesu. \r\nLokacja draśnięć: Pierwsze Draśnięcie w normalny sposób, tzn. zgodnie z wynikiem na kostce. Dla każdego kolejnego trafienia należy zmniejszyć ten wynik o 1. Śrutówki nie posiadają w ogóle punktów Przebicia Pancerza."
   },
   {
     "sourceCode": "ATTACK_MULTI_TRIGGER",

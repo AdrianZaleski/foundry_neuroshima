@@ -97,7 +97,7 @@ export function calculateRangeModifier(weapon, distanceMeters) {
   };
 }
 
-function convertSceneDistanceToMeters(distance, unit) {
+export function convertSceneDistanceToMeters(distance, unit) {
   const normalizedUnit = String(unit ?? "").trim().toLocaleLowerCase("pl");
   if (["km", "kilometr", "kilometry", "kilometrów"].includes(normalizedUnit)) {
     return distance * 1000;

@@ -10,6 +10,38 @@
     <button class="ns-diagnostic" type="button" data-action="downloadCombatDiagnostics"><i class="fa-solid fa-file-arrow-down"></i> Diagnostyka</button>
   </div>
 
+  {{#if overwatch.visible}}
+    <section class="ns-panel ns-overwatch-panel">
+      <h2>Przygotowany strzał</h2>
+      {{#if overwatch.reaction}}
+        <p><strong>Trwa reakcja — pozostało {{overwatch.reaction.remaining}} seg.</strong> Zwykła kolejność walki czeka.</p>
+        {{#if overwatch.reaction.invalidated}}<p>Warunki czuwania zmieniły się. Dokończ już oddany strzał albo zakończ reakcję.</p>{{/if}}
+        {{#if overwatch.reaction.spotted}}<p>Cel wypatrzony. Broń: {{overwatch.weaponName}}.</p>{{else}}<p>Najpierw wypatrz cel. Każda próba kosztuje 1 segment; trudność ustala MG.</p>{{/if}}
+        {{#if overwatch.reaction.action.resolution}}<p>{{overwatch.reaction.action.resolution}}</p>{{/if}}
+        {{#if overwatch.isGM}}
+          {{#if overwatch.canUse}}<button type="button" data-action="overwatch" data-command="use">{{overwatch.useLabel}}</button>{{/if}}
+          <button type="button" data-action="overwatch" data-command="end">Zakończ reakcję — wróć do walki</button>
+        {{else}}<p>Reakcję rozstrzyga MG.</p>{{/if}}
+        <button type="button" data-action="overwatch" data-command="preview">Pokaż sektor na mapie</button>
+      {{else}}
+        {{#if overwatch.watch}}
+          <p><strong>Czuwanie: {{overwatch.watch.angle}}° — {{overwatch.segments}} seg. reakcji</strong> · {{overwatch.weaponName}}</p>
+          {{#if overwatch.alertsEnabled}}<p>Powiadomienia o wejściu do sektora: włączone{{#if overwatch.watch.alertRangeMeters}}, do {{overwatch.watch.alertRangeMeters}} m{{else}}, bez limitu odległości{{/if}}.</p>{{else}}<p>Powiadomienia o wejściu do sektora: wyłączone.</p>{{/if}}
+          {{#unless overwatch.ready}}<p>Przygotowanie nie jest dostępne na tej mapie lub broń nie jest gotowa.</p>{{/unless}}
+          <button type="button" data-action="overwatch" data-command="preview">Pokaż sektor na mapie</button>
+          {{#if overwatch.isGM}}
+            <button type="button" data-action="overwatch" data-command="activate" {{#unless overwatch.canActivate}}disabled{{/unless}}>Cel pojawił się — uruchom reakcję (MG)</button>
+            <button type="button" data-action="overwatch" data-command="end">Przerwij czuwanie</button>
+          {{/if}}
+        {{else}}
+          <p>45° daje 2 zamrożone segmenty, 90° daje 1. MG potwierdza przygotowanie i pojawienie się celu.</p>
+          {{#if overwatch.isGM}}<button type="button" data-action="overwatch" data-command="prepare" {{#if overwatch.reactionActive}}disabled{{/if}}>Przygotuj strzał (MG)</button>{{/if}}
+        {{/if}}
+      {{/if}}
+      {{#if overwatch.reactionActive}}{{#unless overwatch.reaction}}<p>Trwa reakcja innej postaci. Zwykłe akcje są wstrzymane.</p>{{/unless}}{{/if}}
+    </section>
+  {{/if}}
+
   {{#if combatStatus.inCombat}}
     <section class="ns-panel ns-combat-panel">
       <h2>Walka</h2>
@@ -92,10 +124,12 @@
       <p class="ns-weapon-guide-intro">Wykonuj tylko wskazany następny krok. Broń w dłoni z amunicją nie wymaga osobnego „Przygotuj”, chyba że MG ustawił dodatkowy wymóg.</p>
       {{#each quickWeaponGuidance}}
         <article class="ns-weapon-guide-card">
-          <div><strong>{{this.name}}</strong> <span>{{this.locationLabel}} · {{this.ammunition}} nabojów</span></div>
+          <div><strong>{{this.name}}</strong> <span>{{this.locationLabel}} · W broni: {{this.ammunition}} · W zapasie: {{this.ammunitionReserve}}</span></div>
           <p class="ns-weapon-readiness">{{this.readinessLabel}}</p>
           {{#if this.unavailable}}<p class="ns-weapon-blocker">{{this.unavailable}}</p>{{else}}<p>{{this.next.explanation}}</p>{{/if}}
           <div class="ns-weapon-next"><button class="ns-primary-action" type="button" data-action="nextWeaponStep" data-item-id="{{this.id}}" {{#if this.disabled}}disabled{{/if}}>{{this.next.label}}</button><small>{{this.cost}}</small></div>
+          {{#if this.canHipShot}}<button type="button" data-action="specialWeaponShot" data-item-id="{{this.id}}" data-mode="hipShot">Dobądź i strzel z biodra — 2 seg., +60%</button>{{/if}}
+          {{#if this.canSniperShot}}<button type="button" data-action="specialWeaponShot" data-item-id="{{this.id}}" data-mode="sniperShot">Strzał snajperski</button>{{/if}}
           {{#if this.steps.length}}<details data-sync="weapon-guide-{{this.id}}"><summary>Kolejność pozostałych czynności</summary><ol>{{#each this.steps}}<li><strong>{{this.label}}</strong>{{#if this.duration}} ({{this.duration}} seg.){{/if}} — {{this.explanation}}</li>{{/each}}<li>Strzel — wybierz cel i ewentualne celowanie.</li></ol></details>{{/if}}
         </article>
       {{/each}}

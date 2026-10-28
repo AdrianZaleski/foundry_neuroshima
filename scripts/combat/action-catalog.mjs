@@ -1,6 +1,14 @@
 import { BURST_MODES } from "./burst-fire.mjs";
 
 export const COMBAT_ACTIONS = {
+  hipShot: {
+    name: "Dobądź i strzel z biodra (+60%)", duration: 2,
+    requiresTest: true, effectCode: "rangedShot", aimingBonusDice: 0
+  },
+  sniperShot: {
+    name: "Strzał snajperski (3 segmenty mierzenia + strzał)", duration: 4,
+    requiresTest: true, effectCode: "rangedShot", aimingBonusDice: 2
+  },
   shot: {
     name: "Strzał",
     duration: 1,
@@ -134,11 +142,11 @@ export const COMBAT_ACTIONS = {
   }
 };
 
-export function prepareCombatActionOptions({ automaticFireAvailable = true } = {}) {
+export function prepareCombatActionOptions({ automaticFireAvailable = true, threeRoundBurstAvailable = true } = {}) {
   const groupedActions = new Map([
     [1, []],
     [2, []],
-    [3, []]
+    [3, []], [4, []]
   ]);
 
   for (const [actionCode, action] of Object.entries(COMBAT_ACTIONS)) {
@@ -146,12 +154,14 @@ export function prepareCombatActionOptions({ automaticFireAvailable = true } = {
     groupedActions.get(action.duration).push({ actionCode, ...action });
   }
 
-  const fixedGroups = [1, 2, 3].map((duration) => {
+  const fixedGroups = [1, 2, 3, 4].map((duration) => {
     const options = groupedActions.get(duration).map((action) => {
       const testLabel = action.requiresTest ? " — wymaga testu" : "";
-      const unavailable = Object.hasOwn(BURST_MODES, action.actionCode) && !automaticFireAvailable;
+      const requiredMode = action.actionCode === "burstThree" ? "B" : "A";
+      const unavailable = Object.hasOwn(BURST_MODES, action.actionCode)
+        && !(action.actionCode === "burstThree" ? threeRoundBurstAvailable : automaticFireAvailable);
       const selected = action.actionCode === "shot" ? " selected" : "";
-      return `<option value="${action.actionCode}"${selected}${unavailable ? " disabled" : ""}>${action.name}${unavailable ? " — wymaga gotowej broni z trybem A" : testLabel}</option>`;
+      return `<option value="${action.actionCode}"${selected}${unavailable ? " disabled" : ""}>${action.name}${unavailable ? ` — wymaga gotowej broni z trybem ${requiredMode}` : testLabel}</option>`;
     }).join("");
     return `<optgroup label="Akcje za ${duration} ${duration === 1 ? "segment" : "segmenty"}">${options}</optgroup>`;
   });

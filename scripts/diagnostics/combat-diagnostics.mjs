@@ -1,6 +1,8 @@
 import { calculateSkillValue, collectSkillModifierSources } from "../effects/modifiers.mjs";
 import { prepareActorCombatStatus, getSegmentAction } from "../combat/segments.mjs";
 import { findTrackedDuel, trackedDuels, meleeRoundSpent, blocksMeleeAdvance } from "../combat/melee-tracker.mjs";
+import { getWatch, getReaction } from "../combat/overwatch.mjs";
+import { overwatchAlertDiagnostics } from "../combat/overwatch-alerts.mjs";
 const SYSTEM_ID = "neuroshima";
 
 export function prepareFeatureDiagnostics(actor) {
@@ -46,10 +48,11 @@ function serializeCombatant(combatant, combat) {
     segmentAction: combatant.getFlag(SYSTEM_ID, "segmentAction") ?? null,
     effectiveSegmentAction: getSegmentAction(combatant),
     actorCombatStatus: status,
+    preparedWatch: actor ? getWatch(actor) : null,
     meleeDuelHostId: duel?.hostId ?? null,
     meleeRoundSpent: actor ? meleeRoundSpent(combat, actor.id) : false,
     actionBlockReason: !actor ? "missingActor" : !status?.inCombat ? "actorNotMatched"
-      : !status.started ? "combatNotStarted" : !status.isActiveTurn ? "otherTurn"
+      : !status.started ? "combatNotStarted" : getReaction(combat) ? "preparedReaction" : !status.isActiveTurn ? "otherTurn"
       : status.consumesCurrentSegment ? "segmentOccupied" : duel ? "activeMeleeDuel" : null,
     combatSkillUsage: combatant.getFlag(SYSTEM_ID, "combatSkillUsage") ?? null,
     weapons: combatant.actor?.items
@@ -68,6 +71,7 @@ export function prepareCombatDiagnostics(actor) {
       version: game.system.version
     },
     worldId: game.world?.id ?? null,
+    overwatchAlerts: overwatchAlertDiagnostics(canvas.scene),
     scene: canvas.scene ? {
       id: canvas.scene.id,
       name: canvas.scene.name,
@@ -79,6 +83,7 @@ export function prepareCombatDiagnostics(actor) {
       name: actor.name,
       combatStatus: combat ? prepareActorCombatStatus(actor, combat) : null,
       standaloneMeleeDuel: actor.getFlag?.(SYSTEM_ID, "meleeDuel") ?? null,
+      preparedWatch: getWatch(actor),
       ...prepareFeatureDiagnostics(actor)
     } : null,
     targets: [...game.user.targets].map((token) => ({
@@ -96,6 +101,7 @@ export function prepareCombatDiagnostics(actor) {
       turnOrder: combat.turns.map(participant => participant.id),
       meleeDuels: trackedDuels(combat),
       meleeBlocksAdvance: blocksMeleeAdvance(combat),
+      preparedReaction: game.user.isGM ? getReaction(combat) : getReaction(combat) ? { active: true } : null,
       combatants: combat.combatants.map(participant => serializeCombatant(participant, combat))
     } : null
   };

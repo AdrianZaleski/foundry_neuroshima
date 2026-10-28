@@ -1,6 +1,7 @@
 import { consciousnessTrigger, injuryCombatContext, prepareConsciousness } from "./consciousness.mjs";
 import { rollAttribute } from "../rolls/attribute-roll.mjs";
 import { escapeModifierText as escape } from "../effects/modifiers.mjs";
+import { gmOnlyMessageData } from "../rolls/roll-visibility.mjs";
 
 const registrations = new Map();
 const rolling = new Set();
@@ -41,6 +42,7 @@ export async function registerConsciousnessInjury(injury) {
   const trigger = consciousnessTrigger(injury, lightCount);
   if (trigger) updates[checkPath(injury.id)] = {
     ...trigger, id: injury.id, injuryName: injury.name, context, completed: false, result: null,
+    privateRoll: injury.getFlag(scope, "privateInjury") === true,
     ...(isUnconscious(actor) ? skippedCheck : {})
   };
   if (Object.keys(updates).length) await actor.update(updates);
@@ -55,7 +57,7 @@ export async function resolveConsciousness(actor, { manual = true } = {}) {
     if (isUnconscious(actor)) { await skipPendingChecks(actor); return; }
     if (!prepareConsciousness(actor).hasPending && manual) {
       const answer = await foundry.applications.api.DialogV2.input({
-        window: { title: "Zachowanie przytomności" },
+        window: { title: "Zachowanie przytomności", minimizable: true },
         content: `<p>Test Budowy według dodatkowej reguły zachowania przytomności.</p>
           <label>Powód testu<select name="reason">
             <option value="serious">Rana ciężka</option><option value="head">Co najmniej lekka rana w głowę</option>
@@ -80,6 +82,7 @@ export async function resolveConsciousness(actor, { manual = true } = {}) {
         result = await rollAttribute(actor, "budowa", {
           fixedTestType: "closed", fixedDifficultyIndex: check.difficultyIndex,
           modal: false,
+          privateRoll: check.privateRoll,
           canRoll: () => actor.isOwner && !isUnconscious(actor),
           configurationTitle: `Zachowanie przytomności — ${actor.name}`,
           testTitle: "Zachowanie przytomności — test Budowy",
@@ -99,6 +102,7 @@ export async function resolveConsciousness(actor, { manual = true } = {}) {
         ? (actor.statuses?.has("unconscious") ? "Test zdany. Wcześniejszy stan nieprzytomności pozostaje — ten test nie wybudza postaci." : "Postać zachowuje przytomność.")
         : "Postać traci przytomność. Dodano status Nieprzytomność.";
       await foundry.documents.ChatMessage.create({ speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
+        ...gmOnlyMessageData(check.privateRoll),
         content: `<p><strong>Zachowanie przytomności — ${escape(actor.name)}</strong></p><p>${escape(check.reason)}</p><p>${verdict}</p>` });
     }
   } catch (error) {

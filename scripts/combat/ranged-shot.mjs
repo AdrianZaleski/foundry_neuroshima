@@ -40,8 +40,13 @@ import { declareSegmentAction, prepareActorCombatStatus, cancelCurrentSegmentAct
 import { COMBAT_ACTIONS } from "./action-catalog.mjs";
 import { shotConditionsHtml, evaluateShotConfiguration, bindShotConfiguration } from "./shot-conditions-interface.mjs";
 import { shotPercent } from "./shot-conditions.mjs";
-import { BURST_MODES, isBurstAction, supportsAutomaticFire, burstWeaponPenalty, burstSegmentPlan } from "./burst-fire.mjs";
+import { BURST_MODES, isBurstAction, supportsBurstMode, burstWeaponPenalty, burstSegmentPlan } from "./burst-fire.mjs";
 import { allowCombatAction, isUnconscious } from "./action-access.mjs";
+import { supportsBuckshot } from "./buckshot.mjs";
+import { buckshotAreaHtml, createBuckshotAreaController } from "./buckshot-area-interface.mjs";
+import { weaponsForShot, canDrawAndShoot, supportsSniperShot, supportsHipShot, hipShotGrip, specialShotPreparation, isSpecialShot } from "./special-shots.mjs";
+import { applyWeaponHandling } from "./weapon-handling.mjs";
+import { getShotAction, isShotTurn, reactionFor, reactionShotReady } from "./overwatch.mjs";
 
 const SYSTEM_ID = "neuroshima";
 const SKILL_USAGE_FLAG = "combatSkillUsage";
@@ -67,6 +72,8 @@ function checkboxIsSelected(value) {
 }
 
 function getActorCombatant(actor) {
+  const reaction = reactionFor(actor);
+  if (reaction) return game.combat?.combatants.find(entry => entry.id === reaction.combatantId) ?? null;
   return game.combat?.getCombatantsByActor(actor)[0] ?? null;
 }
 
@@ -103,8 +110,8 @@ function prepareTargetOptions(targets, selectedTargetId = "") {
   }).join("");
 }
 
-function getAvailableShotTargets(combatant) {
-  const shooterTokenId = combatant?.tokenId ?? combatant?.token?.id ?? null;
+function getAvailableShotTargets(combatant, actor = combatant?.actor) {
+  const shooterTokenId = combatant?.tokenId ?? combatant?.token?.id ?? actor?.getActiveTokens?.()[0]?.id ?? null;
   return (canvas.tokens?.placeables ?? []).filter((token) => (
     token.id && token.id !== shooterTokenId
   ));
@@ -241,9 +248,17 @@ export function calculateRangedShotResult({
     successThreshold,
     finalDifficultyIndex,
     requiresJamRoll: naturalResults.some(
-      (naturalResult) => naturalResult > reliabilityThreshold
+      // Pechowa 20-tka (podręcznik, s. 183) zacina także broń z progiem 20.
+      (naturalResult) => naturalResult === 20 || naturalResult > reliabilityThreshold
     )
   };
+}
+
+export function describeJamCheck(naturalResults, reliabilityThreshold) {
+  if (naturalResults.includes(20)) return `Niezawodność: ${reliabilityThreshold}. Naturalna 20 — zacięcie niezależnie od progu niezawodności.`;
+  const risky = naturalResults.filter(result => result > reliabilityThreshold);
+  return risky.length ? `Niezawodność: ${risky.join(", ")} > ${reliabilityThreshold} — zacięcie.`
+    : `Niezawodność: wszystkie kości ≤ ${reliabilityThreshold} — brak zacięcia.`;
 }
 
 export function classifyJamSeverity(jamRollResult) {
@@ -252,9 +267,12 @@ export function classifyJamSeverity(jamRollResult) {
   return "critical";
 }
 
-export async function selectShotConfiguration(actor, target, shotPreparation, sourceToken, { burst = false } = {}) {
-  if (!allowCombatAction(actor)) return null;
+export async function selectShotConfiguration(actor, target, shotPreparation, sourceToken, {
+  burst = false, fireControlAvailable = false, initialValues = null, confirmationLabel = "Rzuć", windowTitle = null
+} = {}) {
+  if (!allowCombatAction(actor, { reaction: shotPreparation?.reactionId === reactionFor(actor)?.id && reactionShotReady(actor) })) return null;
   const weapon = actor.items.get(String(shotPreparation?.weaponId ?? ""));
+  const actionCode = shotPreparation?.actionCode;
   if (!weapon || !getUsableFirearms(actor).includes(weapon)) {
     ui.notifications.warn("Broń nie jest gotowa do strzału. Sprawdź panel „Broń — co dalej?” na karcie.");
     return null;
@@ -266,27 +284,54 @@ export async function selectShotConfiguration(actor, target, shotPreparation, so
   const globalTestModifierPercent = sumModifierSources(globalTestModifierSources);
   const getPreviewContext = skillKey => {
     if (!Object.hasOwn(RANGED_SKILLS, skillKey) || (burst && skillKey !== "bronMaszynowa")) throw new Error("Wybierz Umiejętność strzelania (serie: Broń maszynowa).");
-    return { weapon, woundPenalty, armorPenalty, modeModifier: burst ? burstWeaponPenalty(weapon) : 0,
+    return { weapon, woundPenalty, armorPenalty, burst, actionCode, modeModifier: burst ? burstWeaponPenalty(weapon) : 0,
       skillLevel: Math.max(0, calculateSkillValue(actor, skillKey)),
       testModifierPercent: sumModifierSources(collectTestModifierSources(actor, { attributeKey: "zrecznosc", skillKey })) };
   };
   const measuredDistance = measureTokenDistanceMeters(sourceToken, target);
-  const formData = await foundry.applications.api.DialogV2.input({
+  const areaController = !burst && supportsBuckshot(weapon) ? createBuckshotAreaController(actor, sourceToken, target) : null;
+  let formData;
+  try { formData = await foundry.applications.api.DialogV2.input({
     classes: ["neuroshima-shot-dialog"],
-    window: { title: `Strzał: ${actor.name} → ${target.name}`, resizable: true },
+    window: { title: windowTitle ?? `Strzał: ${actor.name} → ${target.name}`, resizable: true, minimizable: true },
     position: { width: 680 },
-    render: (event, dialog) => bindShotConfiguration(dialog.element, getPreviewContext),
+    render: (event, dialog) => {
+      if (initialValues && !dialog.element.dataset.shotSeeded) {
+        for (const field of dialog.element.querySelectorAll("[name]")) {
+          if (!Object.hasOwn(initialValues, field.name)) continue;
+          if (field.type === "checkbox") field.checked = checkboxIsSelected(initialValues[field.name]);
+          else field.value = initialValues[field.name] ?? "";
+        }
+        dialog.element.dataset.shotSeeded = "true";
+      }
+      bindShotConfiguration(dialog.element, getPreviewContext);
+      areaController?.bind(dialog.element);
+    },
     content: `
       <p>
         Broń: <strong>${foundry.utils.escapeHTML(weapon.name)}</strong><br>
         Cel: <strong>${foundry.utils.escapeHTML(target.name)}</strong>
       </p>
+      <p class="ns-shot-hint">Dwuklik paska tytułu zwija lub rozwija okno. Ustawienia i podgląd obszaru zostają zachowane.</p>
+      ${actionCode === "hipShot" ? '<p><strong>Strzał z biodra: +60%, 1k20.</strong> Strzał w ramach dobycia broni, bez celowania.</p>' : ""}
+      ${actionCode === "sniperShot" ? `<fieldset><legend>Strzał snajperski</legend>
+        <p>Spokojne mierzenie, strzał 3k20. W walce: 3 segmenty mierzenia i kolejny na strzał. Poza walką czas ustalasz z MG.</p>
+        <label><input type="checkbox" name="useOpticalSight" ${weapon.system.hasOpticalSight ? "checked" : "disabled"}> Używam celownika optycznego (−40%)</label>
+        <p>${weapon.system.hasOpticalSight ? "Premia lunety doliczana jest osobno. Nie powtarzaj jej w dodatkowych modyfikatorach ani celności broni." : "Brak lunety na karcie broni. Sam typ karabinu snajperskiego nie daje premii −40%."}</p>
+        <p>Przy bardzo dużej odległości MG może zażądać testu Percepcji, a pod presją nacierającego przeciwnika — Charakteru. Rozstrzygnij wymagane testy z karty przed strzałem; możesz zwinąć to okno.</p>
+      </fieldset>` : ""}
       <div class="form-group">
         <label for="neuroshima-shot-skill">Umiejętność</label>
         <select id="neuroshima-shot-skill" name="skillKey">
           ${burst ? '<option value="bronMaszynowa">Broń maszynowa — seria / ogień ciągły</option>' : prepareSkillOptions(actor, getDefaultRangedSkillKey(weapon))}
         </select>
       </div>
+      ${fireControlAvailable ? `<div class="form-group"><label><input type="checkbox" name="fireControlEnabled"> Korygowanie i przenoszenie ognia</label><small>Reguła dodatkowa: po rzucie zaplanujesz pociski i cele każdego segmentu. Korekta 1 PP kosztuje 3 pociski.</small></div>` : ""}
+      ${!burst && supportsBuckshot(weapon) ? `<div class="form-group"><label for="neuroshima-shot-ammunition-kind">Załadowany pocisk</label>
+        <select id="neuroshima-shot-ammunition-kind" name="ammunitionKind"><option value="buckshot">Śrut (V)</option><option value="projectile">Pojedynczy pocisk / breneka</option></select>
+        <small>Wskaż faktycznie załadowany nabój. Ten wybór nie przeładowuje broni. Śrut zużywa 1 nabój.</small></div>
+        <p data-shot-damage aria-live="polite"></p>
+        <p class="ns-shot-hint">Lokacje draśnięć: naturalny wynik wybranej kości, następnie o 1 mniej dla każdego kolejnego. Wybór miejsca trafienia dotyczy rany głównej. Wynik poza tabelą wymaga ustalenia lokacji z MG.</p>` : ""}
       <hr>
       <div class="form-group">
         <label for="neuroshima-shot-distance">Odległość do celu</label>
@@ -294,11 +339,12 @@ export async function selectShotConfiguration(actor, target, shotPreparation, so
           value="${measuredDistance ?? ""}" min="0" step="0.1" placeholder="metry" aria-describedby="neuroshima-shot-range">
         <span>m</span>
         <small id="neuroshima-shot-range" data-shot-range aria-live="polite">Modyfikator zasięgu dla wpisanej odległości.</small>
-        <small>${measuredDistance === null ? "Brak pomiaru z mapy — wpisz odległość ręcznie." : `Pomiar z mapy: ${measuredDistance.toLocaleString("pl-PL")} m. Możesz zmienić odległość ręcznie.`}</small>
+        <small>${measuredDistance === null ? "Brak pomiaru z mapy — wpisz odległość ręcznie." : `Pomiar z mapy: ${measuredDistance.toLocaleString("pl-PL")} m. Dla śrutu z obszarem używamy odległości z mapy; w pozostałych strzałach możesz ją zmienić ręcznie.`}</small>
       </div>
       <div class="form-group">
         <label><input type="checkbox" name="includeRange" checked> Uwzględnij modyfikator zasięgu</label>
       </div>
+      ${areaController ? buckshotAreaHtml() : ""}
       ${shotConditionsHtml()}
       <details class="ns-shot-other"><summary>Pozostałe modyfikatory i efekty</summary>
       <div class="form-group">
@@ -325,12 +371,12 @@ export async function selectShotConfiguration(actor, target, shotPreparation, so
       </section>
     `,
     ok: {
-      label: "Rzuć",
+      label: confirmationLabel,
       icon: "fas fa-crosshairs"
     },
     rejectClose: false,
     modal: false
-  });
+  }); } finally { areaController?.destroy(); }
 
   if (!formData) return null;
 
@@ -350,6 +396,9 @@ export async function selectShotConfiguration(actor, target, shotPreparation, so
     ...evaluated,
     weapon,
     skillKey,
+    inputs: { ...formData },
+    buckshotArea: evaluated.ammunitionKind === "buckshot" ? areaController?.snapshot() ?? null : null,
+    fireControlEnabled: fireControlAvailable && checkboxIsSelected(formData.fireControlEnabled),
     testModifierSources: checkboxIsSelected(formData.includeEffects)
       ? testModifierSources
       : []
@@ -373,7 +422,7 @@ export async function selectSpentSkillPoints(actor, skillName, availablePoints, 
   }).join("");
 
   const formData = await foundry.applications.api.DialogV2.input({
-    window: { title: `Umiejętność: ${skillName}` },
+    window: { title: `Umiejętność: ${skillName}`, minimizable: true },
     content: `
       <p>Naturalne wyniki strzału: <strong>${naturalResults.join(", ")}</strong></p>
       <p>Dostępne punkty Umiejętności w tej rundzie: <strong>${availablePoints}</strong></p>
@@ -382,7 +431,7 @@ export async function selectSpentSkillPoints(actor, skillName, availablePoints, 
     `,
     ok: { label: "Zastosuj" },
     rejectClose: false,
-    modal: true
+    modal: false
   });
 
   if (!formData) return naturalResults.map(() => 0);
@@ -410,7 +459,7 @@ export async function configureAiming(actor) {
     return false;
   }
 
-  const weapons = getUsableFirearms(actor).filter(weapon => !isBurstAction(action) || supportsAutomaticFire(weapon));
+  const weapons = weaponsForShot(actor, action).filter(weapon => !isBurstAction(action) || supportsBurstMode(weapon, action.actionCode));
   if (weapons.length === 0) {
     ui.notifications.warn("Brak gotowej broni w dłoniach. Sprawdź stan broni na karcie.");
     return false;
@@ -426,7 +475,7 @@ export async function configureAiming(actor) {
     ? availableTargets.find((target) => target.id === targetedTokens[0].id)
     : null;
   const formData = await foundry.applications.api.DialogV2.input({
-    window: { title: `Przygotowanie strzału: ${actor.name}` },
+    window: { title: `Przygotowanie strzału: ${actor.name}`, minimizable: true },
     content: `
       <div class="form-group">
         <label for="neuroshima-aiming-weapon">Broń</label>
@@ -442,17 +491,18 @@ export async function configureAiming(actor) {
       </div>
       <p>
         Czas akcji: <strong>${action.duration} ${action.duration === 1 ? "segment" : "segmenty"}</strong><br>
-        ${isBurstAction(action) ? 'Jeden rzut 1k20 w pierwszym segmencie. Kolejne pociski rozliczane w następnych segmentach.' : `Rzut po zakończeniu: <strong>${1 + action.aimingBonusDice}k20</strong>`}
+        ${isBurstAction(action) ? action.actionCode === "burstThree" ? 'Jeden rzut 1k20, do 3 pocisków w jednym segmencie. Umiejętność: Broń maszynowa.' : 'Jeden rzut 1k20 w pierwszym segmencie. Kolejne pociski rozliczane w następnych segmentach.' : `Rzut po zakończeniu: <strong>${1 + action.aimingBonusDice}k20</strong>`}
       </p>
+      ${action.actionCode === "hipShot" ? `<label>Dobycie do dłoni<select name="grip"><option value="right" ${hipShotGrip(actor) === "right" ? "selected" : ""}>Prawa</option><option value="left" ${hipShotGrip(actor) === "left" ? "selected" : ""}>Lewa</option></select></label><p>Dłoń musi być wolna. Dobycie i strzał kosztują łącznie 2 segmenty; utrudnienie +60%.</p>` : ""}
     `,
     ok: { label: "Zapisz broń i cel", icon: "fas fa-crosshairs" },
     rejectClose: false,
-    modal: true
+    modal: false
   });
   if (!formData) return false;
 
   const weapon = actor.items.get(String(formData.weaponId));
-  if (!weapon || !getUsableFirearms(actor).includes(weapon) || (isBurstAction(action) && !supportsAutomaticFire(weapon))) return false;
+  if (!weapon || !weaponsForShot(actor, action).includes(weapon) || (isBurstAction(action) && !supportsBurstMode(weapon, action.actionCode))) return false;
   const targetTokenId = String(formData.targetTokenId);
   const target = availableTargets.find((candidate) => candidate.id === targetTokenId);
   if (!target) {
@@ -460,7 +510,11 @@ export async function configureAiming(actor) {
     return false;
   }
 
+  let special;
+  try { special = specialShotPreparation(actor, weapon, action, String(formData.grip ?? "")); }
+  catch (error) { ui.notifications.warn(error.message); return false; }
   return configureCurrentAiming(actor, {
+    ...special,
     weaponId: weapon.id,
     weaponName: weapon.name,
     targetTokenId: target.id,
@@ -480,7 +534,7 @@ async function rollJamSeverity(actor, weapon) {
   return { jamState, jamRollResult, jamRoll };
 }
 
-async function selectHitDie(evaluatedDice) {
+export async function selectHitDie(evaluatedDice) {
   const successfulDice = evaluatedDice
     .map((die, dieIndex) => ({ ...die, dieIndex }))
     .filter((die) => die.succeeded);
@@ -493,7 +547,7 @@ async function selectHitDie(evaluatedDice) {
     `<option value="${die.dieIndex}" ${die.dieIndex === defaultDie.dieIndex ? "selected" : ""}>Kość ${die.dieIndex + 1}: naturalne ${die.naturalResult}, PS ${die.pointsDifference}</option>`
   )).join("");
   const formData = await foundry.applications.api.DialogV2.input({
-    window: { title: "Wybierz kość trafienia" },
+    window: { title: "Wybierz kość trafienia", minimizable: true },
     content: `
       <p>Więcej niż jedna kość trafiła. Wybierz kość, której naturalny wynik określi lokację.</p>
       <div class="form-group">
@@ -503,7 +557,7 @@ async function selectHitDie(evaluatedDice) {
     `,
     ok: { label: "Wybierz" },
     rejectClose: false,
-    modal: true
+    modal: false
   });
   if (!formData) return defaultDie;
   return successfulDice.find(
@@ -625,58 +679,74 @@ export async function resolveHitConsequences(shooter, target, weapon, shotResult
 const pendingShots = new Set();
 const pendingDeclarations = new Set();
 
-export async function startWeaponShot(actor, weaponId) {
+export async function startWeaponShot(actor, weaponId, requestedMode = "") {
   if (!allowCombatAction(actor)) return false;
   const key = actor.uuid ?? actor.id;
   if (pendingDeclarations.has(key)) return false;
   pendingDeclarations.add(key);
   try {
     const weapon = actor.items.get(weaponId);
-    if (!actor.isOwner || !prepareActorCombatStatus(actor).canDeclareAction || !usableFirearms(actor).includes(weapon)) {
+    const outsideCombat = !game.combat?.started && requestedMode === "sniperShot";
+    const hip = requestedMode === "hipShot";
+    if (!actor.isOwner || (!outsideCombat && !prepareActorCombatStatus(actor).canDeclareAction)
+      || (hip ? !canDrawAndShoot(actor, weapon) : !usableFirearms(actor).includes(weapon))
+      || (requestedMode === "sniperShot" && !supportsSniperShot(weapon))) {
       ui.notifications.warn("Sprawdź gotowość tej broni i poczekaj na wolny segment swojej kolejki.");
       return false;
     }
-    const targets = getAvailableShotTargets(getActorCombatant(actor));
+    const targets = getAvailableShotTargets(getActorCombatant(actor), actor);
     if (!targets.length) { ui.notifications.warn("Na scenie nie ma dostępnego celu strzału."); return false; }
     const selected = [...game.user.targets].find(token => targets.some(target => target.id === token.id));
     const answer = await foundry.applications.api.DialogV2.input({
-      classes: ["neuroshima-weapon-handling-dialog"], window: { title: `Strzel: ${weapon.name}` },
+      classes: ["neuroshima-weapon-handling-dialog"], window: { title: `Strzel: ${weapon.name}`, minimizable: true },
       content: `<p><strong>${foundry.utils.escapeHTML(weapon.name)}</strong> — ${weapon.system.currentAmmunition} nabojów.</p>
         <label>Cel<select name="targetTokenId">${prepareTargetOptions(targets, selected?.id)}</select></label>
-        <label>Sposób strzału<select name="shotType"><option value="shot">Zwykły — 1 segment</option><option value="aimingOne">Celowany — 2 segmenty, +1k20</option><option value="aimingTwo">Długo celowany — 3 segmenty, +2k20</option>${supportsAutomaticFire(weapon) ? Object.entries(BURST_MODES).map(([code, mode]) => `<option value="${code}">${mode.name} — ${mode.duration} seg., ${burstSegmentPlan(code, weapon.system.fireRate, weapon.system.currentAmmunition).reduce((a,b)=>a+b,0)} nabojów</option>`).join("") : ""}</select></label>
-        <p>Strzał celowany nastąpi w ostatnim segmencie wybranego czasu. Seria rozpoczyna się od razu: jeden rzut na całą akcję, amunicja i trafienia rozliczane w każdym segmencie. Dalszy ogień można przerwać.</p>`,
-      ok: { label: "Zadeklaruj strzał" }, rejectClose: false, modal: true
+        <label>Sposób strzału<select name="shotType">${hip ? '<option value="hipShot">Dobądź i strzel z biodra — 2 segmenty, +60%, 1k20</option>' : `${outsideCombat ? "" : `<option value="shot">Zwykły — 1 segment</option><option value="aimingOne">Celowany — 2 segmenty, +1k20</option><option value="aimingTwo">Długo celowany — 3 segmenty, +2k20</option>${Object.entries(BURST_MODES).filter(([code]) => supportsBurstMode(weapon, code)).map(([code, mode]) => `<option value="${code}">${mode.name} — ${mode.duration} seg., ${burstSegmentPlan(code, weapon.system.fireRate, weapon.system.currentAmmunition).reduce((a,b)=>a+b,0)} nabojów</option>`).join("")}`}${supportsSniperShot(weapon) ? `<option value="sniperShot" ${requestedMode === "sniperShot" ? "selected" : ""}>Snajperski — ${outsideCombat ? "spokojne mierzenie" : "3 segmenty mierzenia + strzał"}, 3k20</option>` : ""}`}</select></label>
+        ${hip ? `<label>Dobycie do dłoni<select name="grip"><option value="right" ${hipShotGrip(actor) === "right" ? "selected" : ""}>Prawa</option><option value="left" ${hipShotGrip(actor) === "left" ? "selected" : ""}>Lewa</option></select></label><p>Dłoń musi być wolna. Broń zostanie dobyta po 2 segmentach, wtedy rozstrzygniesz strzał z karą +60%.</p>` : outsideCombat ? '<p>Strzał bez pośpiechu, poza liczeniem segmentów. MG ustala, czy masz czas na spokojne mierzenie.</p>' : '<p>Strzał celowany nastąpi w ostatnim segmencie. Snajperski wymaga pełnych 3 segmentów mierzenia przed strzałem. Seria rozpoczyna się od razu; dalszy ogień można przerwać.</p>'}`,
+      ok: { label: outsideCombat ? "Warunki strzału" : "Zadeklaruj strzał" }, rejectClose: false, modal: false
     });
     if (!answer) return false;
-    if (!prepareActorCombatStatus(actor).canDeclareAction || !usableFirearms(actor).includes(weapon)) return false;
-    const target = getAvailableShotTargets(getActorCombatant(actor)).find(token => token.id === String(answer.targetTokenId));
-    if (!target || !["shot", "aimingOne", "aimingTwo", ...(supportsAutomaticFire(weapon) ? Object.keys(BURST_MODES) : [])].includes(answer.shotType)) return false;
+    if (!allowCombatAction(actor) || !actor.isOwner || (outsideCombat ? game.combat?.started : !prepareActorCombatStatus(actor).canDeclareAction)
+      || (hip ? !canDrawAndShoot(actor, weapon) : !usableFirearms(actor).includes(weapon))) return false;
+    const target = getAvailableShotTargets(getActorCombatant(actor), actor).find(token => token.id === String(answer.targetTokenId));
+    const modes = hip ? ["hipShot"] : outsideCombat ? ["sniperShot"] : ["shot", "aimingOne", "aimingTwo", ...(supportsSniperShot(weapon) ? ["sniperShot"] : []), ...Object.keys(BURST_MODES).filter(code => supportsBurstMode(weapon, code))];
+    if (!target || !modes.includes(answer.shotType)) return false;
     const definition = COMBAT_ACTIONS[answer.shotType];
+    let special;
+    try { special = specialShotPreparation(actor, weapon, { actionCode: answer.shotType }, String(answer.grip ?? "")); }
+    catch (error) { ui.notifications.warn(error.message); return false; }
+    const preparation = { ...special, weaponId, weaponName: weapon.name, targetTokenId: target.id, targetName: target.name };
+    if (outsideCombat) return resolveSingleShot(actor, { ...definition, actionCode: "sniperShot", aimingConfiguration: preparation });
     if (!(await declareSegmentAction(actor, `${definition.name}: ${weapon.name}`, definition.duration, { ...definition, actionCode: answer.shotType }))) return false;
-    const configured = await configureCurrentAiming(actor, { weaponId, weaponName: weapon.name, targetTokenId: target.id, targetName: target.name });
+    const configured = await configureCurrentAiming(actor, preparation);
     if (!configured) { await cancelCurrentSegmentActionDeclaration(actor); return false; }
     if (definition.duration === 1 || isBurstAction({ actionCode: answer.shotType })) await resolveSingleShot(actor);
     return true;
   } finally { pendingDeclarations.delete(key); }
 }
 
-export async function resolveSingleShot(actor) {
+export async function resolveSingleShot(actor, outsideAction = null) {
   const key = actor.uuid ?? actor.id;
   if (pendingShots.has(key)) return false;
   pendingShots.add(key);
-  try { return await resolveSingleShotOnce(actor); }
+  try { return await resolveSingleShotOnce(actor, outsideAction); }
   finally { pendingShots.delete(key); }
 }
 
-async function resolveSingleShotOnce(actor) {
-  if (isBurstAction(getSegmentAction(getActorCombatant(actor)))) {
+async function resolveSingleShotOnce(actor, outsideAction = null) {
+  if (outsideAction && (game.combat?.started || outsideAction.actionCode !== "sniperShot" || !actor.isOwner)) return false;
+  if (!outsideAction && getShotAction(getActorCombatant(actor), getSegmentAction(getActorCombatant(actor)))?.buckshot) {
+    const { resolveBuckshot } = await import("./buckshot-interface.mjs");
+    return resolveBuckshot(actor);
+  }
+  if (!outsideAction && !reactionFor(actor) && isBurstAction(getSegmentAction(getActorCombatant(actor)))) {
     const { resolveBurstFire } = await import("./burst-fire-interface.mjs");
     return resolveBurstFire(actor);
   }
-  if (!allowCombatAction(actor)) return false;
-  const combatant = getActorCombatant(actor);
-  const action = getSegmentAction(combatant);
-  if (!combatant || game.combat?.combatant?.id !== combatant.id) {
+  if (!allowCombatAction(actor, { reaction: Boolean(reactionFor(actor)) })) return false;
+  const combatant = outsideAction ? null : getActorCombatant(actor);
+  const action = outsideAction ?? getShotAction(combatant, getSegmentAction(combatant));
+  if (!outsideAction && (!combatant || !isShotTurn(combatant))) {
     ui.notifications.warn("Strzał może rozstrzygnąć tylko aktualnie działająca postać.");
     return false;
   }
@@ -688,7 +758,8 @@ async function resolveSingleShotOnce(actor) {
     action?.effectCode !== "rangedShot"
     || action.resolved
     || action.interrupted
-    || action.endsAtTick !== currentTick
+    || (action.reactionId && !reactionShotReady(actor))
+    || (!outsideAction && action.endsAtTick !== currentTick)
   ) {
     ui.notifications.warn("Bieżąca akcja nie jest nierozstrzygniętym strzałem.");
     return false;
@@ -704,18 +775,35 @@ async function resolveSingleShotOnce(actor) {
     ui.notifications.warn("Wybrany cel nie jest już dostępny na tej scenie.");
     return false;
   }
+  if (action.actionCode === "hipShot") {
+    if (!shotPreparation.hipDraw || !supportsHipShot(actor.items.get(shotPreparation.weaponId))) return false;
+    try { await applyWeaponHandling(actor, shotPreparation.hipDraw); }
+    catch (error) { ui.notifications.warn(error.message); return false; }
+  }
+  if (action.actionCode === "sniperShot" && !supportsSniperShot(actor.items.get(shotPreparation.weaponId))) return false;
   const configuration = await selectShotConfiguration(
     actor,
     target,
-    shotPreparation,
-    combatant.token?.object ?? actor.getActiveTokens?.()[0] ?? null
+    { ...shotPreparation, actionCode: action.actionCode, reactionId: action.reactionId },
+    combatant?.token?.object ?? actor.getActiveTokens?.()[0] ?? null
   );
   if (!configuration) return false;
 
+  if (configuration.ammunitionKind === "buckshot") {
+    const { resolveBuckshot } = await import("./buckshot-interface.mjs");
+    return resolveBuckshot(actor, configuration, action);
+  }
+
   const { weapon, skillKey } = configuration;
   const actionStillCurrent = () => {
-    const current = getSegmentAction(combatant);
-    return !isUnconscious(actor) && game.combat?.combatant?.id === combatant.id
+    if (!actor.isOwner || (action.actionCode === "hipShot" && !supportsHipShot(weapon))
+      || (action.actionCode === "sniperShot" && (!supportsSniperShot(weapon)
+        || (checkboxIsSelected(configuration.inputs.useOpticalSight) && !weapon.system.hasOpticalSight)))) return false;
+    if (outsideAction) return !game.combat?.started && actor.isOwner && !isUnconscious(actor)
+      && !action.resolved && supportsSniperShot(weapon) && getUsableFirearms(actor).includes(weapon);
+    const current = getShotAction(combatant, getSegmentAction(combatant));
+    return (!action.reactionId || (reactionFor(actor)?.id === action.reactionId && reactionShotReady(actor)))
+      && !isUnconscious(actor) && isShotTurn(combatant)
       && calculateSegmentTick(game.combat.round, getCombatSegment(game.combat)) === currentTick
       && current?.startedAtTick === action.startedAtTick && !current.resolved && !current.interrupted
       && getUsableFirearms(actor).includes(weapon);
@@ -729,7 +817,7 @@ async function resolveSingleShotOnce(actor) {
   const skillLevel = Math.max(0, calculateSkillValue(actor, skillKey));
   const attributeModifierSources = collectAttributeModifierSources(actor, "zrecznosc");
   const skillModifierSources = collectSkillModifierSources(actor, skillKey);
-  const skillUsage = getCurrentSkillUsage(combatant, game.combat.round);
+  const skillUsage = outsideAction ? { round: 0, spentBySkill: {} } : getCurrentSkillUsage(combatant, game.combat.round);
   const skillAvailability = calculateAvailableCombatSkillPoints(
     actor,
     skillUsage,
@@ -773,13 +861,13 @@ async function resolveSingleShotOnce(actor) {
   );
 
   const updatedSkillUsage = {
-    round: game.combat.round,
+    round: skillUsage.round,
     spentBySkill: {
       ...skillUsage.spentBySkill,
       [skillKey]: (skillUsage.spentBySkill[skillKey] ?? 0) + totalSpentSkillPoints
     }
   };
-  await combatant.setFlag(SYSTEM_ID, SKILL_USAGE_FLAG, updatedSkillUsage);
+  if (combatant) await combatant.setFlag(SYSTEM_ID, SKILL_USAGE_FLAG, updatedSkillUsage);
 
   let jamResult = null;
   if (result.requiresJamRoll) {
@@ -806,7 +894,8 @@ async function resolveSingleShotOnce(actor) {
     : result.testPassed ? "Trafienie" : "Pudło";
   // Nabój został rozliczony: błąd późniejszego okna obrażeń nie może pozwolić
   // oddać drugiego strzału w ramach tej samej akcji.
-  await markCurrentSegmentActionResolved(actor, resolution);
+  if (outsideAction) action.resolved = true;
+  else await markCurrentSegmentActionResolved(actor, resolution);
   const diceDescription = result.evaluatedDice.map((die, dieIndex) => {
     const adjustedDescription = die.spentSkillPoints > 0
       ? `${die.naturalResult} → ${die.adjustedResult}`
@@ -816,14 +905,13 @@ async function resolveSingleShotOnce(actor) {
       : die.succeeded ? "sukces" : "porażka";
     return `k${dieIndex + 1}: ${adjustedDescription} (${verdict})`;
   }).join(", ");
-  const riskyNaturalResults = naturalResults.filter(
-    (naturalResult) => naturalResult > weapon.system.misfireRoll
-  );
   await shotRoll.toMessage({
     speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
     flavor: [
       `<strong>Strzał: ${foundry.utils.escapeHTML(actor.name)} → ${foundry.utils.escapeHTML(target.name)}</strong>`,
       `Broń: ${foundry.utils.escapeHTML(weapon.name)}`,
+      action.reactionId ? `Przygotowany strzał — koszt reakcji: ${action.duration} seg.` : null,
+      isSpecialShot(action) ? `Tryb: ${foundry.utils.escapeHTML(COMBAT_ACTIONS[action.actionCode].name)}${outsideAction ? " — poza walką" : ""}` : null,
       `Celowanie: ${aimingBonusDice > 0 ? `+${aimingBonusDice}k20` : "brak"}`,
       `Umiejętność: ${RANGED_SKILLS[skillKey]} (${skillLevel}), użyto ${totalSpentSkillPoints}`,
       `Modyfikatory Zręczności: ${describeModifierSources(attributeModifierSources)}`,
@@ -839,9 +927,7 @@ async function resolveSingleShotOnce(actor) {
       `Próg sukcesu: ${result.successThreshold}`,
       `Kości: ${diceDescription}`,
       pointsLabel,
-      result.requiresJamRoll
-        ? `Niezawodność: ${riskyNaturalResults.join(", ")} > ${weapon.system.misfireRoll}`
-        : `Niezawodność: wszystkie kości ≤ ${weapon.system.misfireRoll}`,
+      describeJamCheck(naturalResults, weapon.system.misfireRoll),
       result.requiresJamRoll
         ? "Amunicja: nie odjęto naboju — broń nie wystrzeliła"
         : `Amunicja: pozostało ${ammunitionAfterSuccessfulDischarge}`,

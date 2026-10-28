@@ -4,8 +4,12 @@ import {
 } from "./action-catalog.mjs";
 import { findTrackedDuel, meleeTrackerAction, meleeRoundSpent, blocksMeleeAdvance, trackedDuels, MELEE_DUELS_FLAG } from "./melee-tracker.mjs";
 import { usableFirearms } from "./weapon-handling-state.mjs";
-import { isBurstAction, supportsAutomaticFire, burstSegmentPending } from "./burst-fire.mjs";
+import { isBurstAction, supportsAutomaticFire, supportsThreeRoundBurst, supportsBurstMode, burstSegmentPending } from "./burst-fire.mjs";
 import { isUnconscious, allowCombatAction } from "./action-access.mjs";
+import { hasPendingBuckshotDamage } from "./buckshot.mjs";
+import { isSpecialShot, weaponsForShot } from "./special-shots.mjs";
+import { getReaction, reactionFor, saveShotAction } from "./overwatch.mjs";
+import { REACTION_ACTION_MESSAGE } from "./action-access.mjs";
 
 const SYSTEM_ID = "neuroshima";
 const COMBAT_SEGMENT_FLAG = "combatSegment";
@@ -68,9 +72,9 @@ function actionConsumesTick(action, currentTick) {
   return currentTick >= action.startedAtTick && currentTick <= action.endsAtTick;
 }
 
-function hasPendingBurstDamage(action, actor) {
+function hasPendingRangedDamage(action, actor) {
   const state = action?.burst;
-  return Boolean(state?.segment && !state.segment.completed
+  return hasPendingBuckshotDamage(action, actor) || Boolean(state?.segment && !state.segment.completed
     && actor.items.get(action.aimingConfiguration?.weaponId)?.getFlag(SYSTEM_ID, "burstReceipt") === `${state.id}_${state.segment.tick}`);
 }
 
@@ -104,7 +108,7 @@ export function prepareActorCombatStatus(actor, combat = game.combat) {
   const currentTick = calculateSegmentTick(round, segment);
   const action = getSegmentAction(combatant);
   const consumesCurrentSegment = actionConsumesTick(action, currentTick);
-  const isActiveTurn = combat.started && combat.combatant?.id === combatant.id;
+  const isActiveTurn = combat.started && !getReaction(combat) && combat.combatant?.id === combatant.id;
 
   return {
     inCombat: true,
@@ -124,7 +128,9 @@ export function prepareActorCombatStatus(actor, combat = game.combat) {
       isCurrent: consumesCurrentSegment,
       isPending: consumesCurrentSegment && action.endsAtTick > currentTick,
       canFinishEarly: isActiveTurn
+        && !isSpecialShot(action)
         && !unconscious
+        && !action.buckshot
         && !isBurstAction(action)
         && consumesCurrentSegment
         && action.endsAtTick > currentTick
@@ -132,7 +138,7 @@ export function prepareActorCombatStatus(actor, combat = game.combat) {
         && action.effectCode !== "weaponHandling"
         && action.effectCode !== "clearMinorJam",
       canInterrupt: isActiveTurn
-        && !hasPendingBurstDamage(action, actor)
+        && !hasPendingRangedDamage(action, actor)
         && consumesCurrentSegment
         && !action.resolved
         && (
@@ -146,7 +152,7 @@ export function prepareActorCombatStatus(actor, combat = game.combat) {
         ? "Przerwij akcję bez strzału"
         : "Przerwij akcję",
       canResolveShot: isActiveTurn
-        && (!unconscious || hasPendingBurstDamage(action, actor))
+        && (!unconscious || hasPendingRangedDamage(action, actor))
         && consumesCurrentSegment
         && action.effectCode === "rangedShot"
         && (isBurstAction(action) ? burstSegmentPending(action, currentTick) : action.endsAtTick === currentTick)
@@ -181,8 +187,8 @@ export function prepareActorCombatStatus(actor, combat = game.combat) {
           || action.interrupted
           || !["rangedShot", "clearMinorJam", "weaponHandling"].includes(action.effectCode)
         ),
-      resolveShotLabel: isBurstAction(action) ? "Rozlicz pociski bieżącego segmentu" : "Rozstrzygnij strzał",
-      burstDescription: action.burst ? `Wystrzelono: ${action.burst.totalFired}; trafienia: ${action.burst.totalHits}. ${action.burst.segment && !action.burst.segment.completed ? "Dokończ oczekujące obrażenia." : ""}` : "",
+      resolveShotLabel: action.buckshot ? "Dokończ rozliczenie śrutu" : isBurstAction(action) ? "Rozlicz pociski bieżącego segmentu" : "Rozstrzygnij strzał",
+      burstDescription: action.burst ? `Wystrzelono: ${action.burst.totalFired}; trafienia: ${action.burst.totalHits}. ${action.burst.fireControl ? `Cel: ${action.burst.fireControl.target.name}; korekta ${action.burst.fireControl.correctedPoints}/${action.burst.fireControl.limit} PP. ` : ""}${action.burst.segment && !action.burst.segment.completed ? "Dokończ oczekujące obrażenia." : ""}` : "",
       timingDescription: consumesCurrentSegment
         ? describeActionTiming(action, currentTick)
         : "Poprzednia akcja jest zakończona."
@@ -192,6 +198,7 @@ export function prepareActorCombatStatus(actor, combat = game.combat) {
 
 async function requireActiveCombatant(actor) {
   const combat = game.combat;
+  if (getReaction(combat)) { ui.notifications.warn(REACTION_ACTION_MESSAGE); return null; }
   const combatant = findActorCombatant(combat, actor);
 
   if (!combat || !combatant) {
@@ -225,7 +232,8 @@ export async function declareSegmentAction(actor, actionName, duration, metadata
   const safeName = String(actionName ?? "").trim();
   const requestedDuration = Number(duration);
   if (metadata.effectCode === "weaponHandling" && (!Number.isSafeInteger(requestedDuration) || requestedDuration < 1)) return false;
-  const safeDuration = metadata.effectCode === "weaponHandling" ? requestedDuration
+  const safeDuration = metadata.actionCode === "sniperShot" ? 4 : metadata.actionCode === "hipShot" ? 2
+    : metadata.effectCode === "weaponHandling" ? requestedDuration
     : Math.max(1, Math.min(requestedDuration || 1, SEGMENTS_PER_ROUND));
   const segment = getCombatSegment(combat);
   const round = Math.max(1, Number(combat.round) || 1);
@@ -249,7 +257,7 @@ export async function declareSegmentAction(actor, actionName, duration, metadata
     requiresTest: Boolean(metadata.requiresTest),
     isCustom: Boolean(metadata.isCustom),
     effectCode: metadata.effectCode ?? "",
-    aimingBonusDice: Number(metadata.aimingBonusDice) || 0,
+    aimingBonusDice: metadata.actionCode === "sniperShot" ? 2 : metadata.actionCode === "hipShot" ? 0 : Number(metadata.aimingBonusDice) || 0,
     ...(metadata.handlingConfiguration ? { handlingConfiguration: metadata.handlingConfiguration } : {}),
     startedRound: round,
     startedSegment: segment,
@@ -294,11 +302,15 @@ async function changeCurrentAction(actor, changeType) {
   const { combat, combatant } = activeParticipant;
   const action = getSegmentAction(combatant);
   if (action?.effectCode === "melee") return false;
-  if (isBurstAction(action) && (changeType === "finished" || hasPendingBurstDamage(action, actor))) {
+  if (hasPendingBuckshotDamage(action, actor)) {
+    ui.notifications.warn("Śrut już wystrzelono. Dokończ jego obrażenia na karcie strzelca.");
+    return false;
+  }
+  if (isBurstAction(action) && (changeType === "finished" || hasPendingRangedDamage(action, actor))) {
     ui.notifications.warn("Dokończ obrażenia oddanych pocisków. Możesz potem przerwać dalszy ogień; serii nie można przyspieszyć.");
     return false;
   }
-  if (changeType === "finished" && ["weaponHandling", "clearMinorJam"].includes(action?.effectCode)) {
+  if (changeType === "finished" && (isSpecialShot(action) || ["weaponHandling", "clearMinorJam"].includes(action?.effectCode))) {
     ui.notifications.warn("Tej czynności nie można skrócić. Możesz ją przerwać bez wykonania.");
     return false;
   }
@@ -351,11 +363,12 @@ export async function interruptSegmentAction(actor) {
 
 export async function markCurrentSegmentActionResolved(actor, resolution) {
   const combat = game.combat;
-  const combatant = findActorCombatant(combat, actor);
-  const action = getSegmentAction(combatant);
+  const reaction = reactionFor(actor);
+  const combatant = reaction ? combat?.combatants.find(entry => entry.id === reaction.combatantId) : findActorCombatant(combat, actor);
+  const action = reaction?.action ?? getSegmentAction(combatant);
   if (!combatant || !action) return;
 
-  await combatant.setFlag(SYSTEM_ID, COMBATANT_ACTION_FLAG, {
+  await saveShotAction(combatant, {
     ...action,
     resolved: true,
     resolution
@@ -365,7 +378,8 @@ export async function markCurrentSegmentActionResolved(actor, resolution) {
 export async function cancelCurrentSegmentActionDeclaration(actor) {
   const activeParticipant = await requireActiveCombatant(actor);
   if (!activeParticipant) return false;
-  if (getSegmentAction(activeParticipant.combatant)?.burst) return false;
+  const action = getSegmentAction(activeParticipant.combatant);
+  if (action?.burst || action?.buckshot) return false;
   await deleteCombatantFlag(activeParticipant.combatant, COMBATANT_ACTION_FLAG);
   return true;
 }
@@ -382,6 +396,7 @@ export async function configureCurrentAiming(actor, aimingConfiguration) {
     !actionConsumesTick(action, currentTick)
     || action.effectCode !== "rangedShot"
     || action.burst
+    || action.buckshot
   ) {
     ui.notifications.warn("Bieżąca akcja nie jest przygotowywanym strzałem.");
     return false;
@@ -425,12 +440,12 @@ export async function configureCurrentJamClearing(actor, jamClearingConfiguratio
 export async function selectSegmentAction(actor) {
   if (!allowCombatAction(actor)) return false;
   const formData = await foundry.applications.api.DialogV2.input({
-    window: { title: `Akcja: ${actor.name}` },
+    window: { title: `Akcja: ${actor.name}`, minimizable: true },
     content: `
       <div class="form-group">
         <label for="neuroshima-segment-action-code">Akcja</label>
         <select id="neuroshima-segment-action-code" name="actionCode" autofocus>
-          ${prepareCombatActionOptions({ automaticFireAvailable: usableFirearms(actor).some(supportsAutomaticFire) })}
+          ${prepareCombatActionOptions({ automaticFireAvailable: usableFirearms(actor).some(supportsAutomaticFire), threeRoundBurstAvailable: usableFirearms(actor).some(supportsThreeRoundBurst) })}
         </select>
       </div>
       <div class="form-group">
@@ -453,7 +468,7 @@ export async function selectSegmentAction(actor) {
       icon: "fas fa-hourglass-start"
     },
     rejectClose: false,
-    modal: true
+    modal: false
   });
 
   if (!formData) return false;
@@ -467,12 +482,16 @@ export async function selectSegmentAction(actor) {
     return requestWeaponHandling(actor, selectedAction.actionCode);
   }
   if (selectedAction.effectCode === "rangedShot") {
-    const readyWeapons = usableFirearms(actor);
-    const usableWeapons = readyWeapons.filter(weapon => !isBurstAction(selectedAction) || supportsAutomaticFire(weapon));
+    const readyWeapons = weaponsForShot(actor, selectedAction);
+    const usableWeapons = readyWeapons.filter(weapon => !isBurstAction(selectedAction) || supportsBurstMode(weapon, selectedAction.actionCode));
     if (usableWeapons.length === 0) {
       ui.notifications.warn(
-        isBurstAction(selectedAction) && readyWeapons.length
-          ? "Broń jest gotowa do strzału, ale nie ma zapisanego trybu A lub poprawnej szybkostrzelności. Wybierz Strzał; seria i ogień ciągły wymagają trybu A."
+        isSpecialShot(selectedAction) ? selectedAction.actionCode === "hipShot"
+          ? "Strzał z biodra wymaga schowanego, załadowanego pistoletu lub rewolweru i wolnej dłoni."
+          : "Strzał snajperski wymaga gotowego karabinu lub karabinka w dłoniach."
+        : isBurstAction(selectedAction) && readyWeapons.length
+          ? selectedAction.actionCode === "burstThree" ? "Seria trzystrzałowa wymaga gotowej broni z trybem B."
+            : "Broń jest gotowa do strzału, ale nie ma zapisanego trybu A lub poprawnej szybkostrzelności. Wybierz Strzał; seria i ogień ciągły wymagają trybu A."
           : "Brak gotowej broni w dłoniach. Sprawdź dobycie, przygotowanie, zabezpieczenie, zacięcia i amunicję."
       );
       return false;
@@ -514,7 +533,7 @@ export async function interruptUnconsciousActions(combat = game.combat) {
     if (!game.user?.isGM && !participant.actor?.isOwner) continue;
     const action = participant.getFlag(SYSTEM_ID, COMBATANT_ACTION_FLAG);
     // Oddane pociski muszą dokończyć zadawanie obrażeń; nie wolno ich anulować.
-    if (!action || action.resolved || action.interrupted || hasPendingBurstDamage(action, participant.actor)) continue;
+    if (!action || action.resolved || action.interrupted || hasPendingRangedDamage(action, participant.actor)) continue;
     await participant.setFlag(SYSTEM_ID, COMBATANT_ACTION_FLAG, { ...action,
       endsAtTick: Math.min(action.endsAtTick, tick), resolved: true, interrupted: true,
       resolution: `Przerwano z powodu nieprzytomności.${action.burst ? ` Oddano ${action.burst.totalFired} strzałów; zachowano ich skutki.` : ""}` });
@@ -635,6 +654,7 @@ function preventAdvanceForUnresolvedJamClearing(combat) {
 }
 
 export async function startSegmentCombat(combat) {
+  if (getReaction(combat)) { ui.notifications.warn(REACTION_ACTION_MESSAGE); return combat; }
   if (combat.turns.length === 0) {
     ui.notifications.warn("Nie można rozpocząć walki bez uczestników.");
     return combat;
@@ -677,6 +697,7 @@ function preventAdvanceForWeaponHandling(combat, wholeRound = false) {
 }
 
 export async function advanceSegmentTurn(combat) {
+  if (getReaction(combat)) { ui.notifications.warn(REACTION_ACTION_MESSAGE); return combat; }
   // Przechodzimy wyłącznie przez kolejki już rozliczonych pojedynków.
   // Strzelców i pozostałe akcje nadal obsługujemy osobno w każdym segmencie.
   const startingRound = combat.round;
@@ -728,6 +749,7 @@ async function advanceSingleSegmentTurn(combat) {
 }
 
 export async function rewindSegmentTurn(combat) {
+  if (getReaction(combat)) { ui.notifications.warn(REACTION_ACTION_MESSAGE); return combat; }
   if (!combat.started || combat.turns.length === 0) return combat;
   if (trackedDuels(combat).length) {
     ui.notifications.warn("Cofnięcie Trackera nie odtwarza zużytych kości pojedynku. Cofanie tej walki jest zablokowane.");
@@ -757,6 +779,7 @@ export async function rewindSegmentTurn(combat) {
 }
 
 export async function advanceSegmentRound(combat) {
+  if (getReaction(combat)) { ui.notifications.warn(REACTION_ACTION_MESSAGE); return combat; }
   await interruptUnconsciousActions(combat);
   const nextTick = calculateSegmentTick(Number(combat.round) + 1, 1);
   if (combat.combatants.some(participant => {
@@ -782,6 +805,7 @@ export async function advanceSegmentRound(combat) {
 }
 
 export async function rewindSegmentRound(combat) {
+  if (getReaction(combat)) { ui.notifications.warn(REACTION_ACTION_MESSAGE); return combat; }
   if (trackedDuels(combat).length) {
     ui.notifications.warn("Cofnięcie rundy nie odtwarza kości pojedynku. Cofanie tej walki jest zablokowane.");
     return combat;
@@ -811,6 +835,25 @@ function renderCombatClock(combatTracker, html) {
   clock.style.fontWeight = "bold";
   clock.style.borderBottom = "1px solid var(--color-border-light-primary)";
   clock.textContent = `Runda ${combat.round} — segment ${getCombatSegment(combat)} z ${SEGMENTS_PER_ROUND}`;
+  const reaction = getReaction(combat);
+  if (reaction) {
+    const actor = combat.combatants.find(entry => entry.id === reaction.combatantId)?.actor;
+    const hint = document.createElement("p");
+    hint.textContent = `Przygotowany strzał — kolejność wstrzymana${game.user.isGM && actor ? `: ${actor.name}, ${reaction.remaining} seg.` : ""}`;
+    clock.append(hint);
+    if (game.user.isGM) {
+      const button = document.createElement("button"); button.type = "button";
+      button.textContent = actor ? "Otwórz kartę reagującej postaci" : "Zakończ reakcję usuniętego uczestnika";
+      button.addEventListener("click", async () => {
+        if (actor) actor.sheet.render(true);
+        else if (getReaction(combat)?.id === reaction.id) {
+          const { saveReaction } = await import("./overwatch.mjs");
+          await saveReaction(combat, null);
+        }
+      });
+      clock.append(button);
+    }
+  }
 
   const combatantList = root.querySelector(".combat-tracker, .directory-list");
   if (combatantList?.parentElement) {

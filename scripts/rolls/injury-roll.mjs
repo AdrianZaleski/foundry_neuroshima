@@ -23,6 +23,8 @@ import {
   sumModifierSources
 } from "../effects/modifiers.mjs";
 
+import { gmOnlyMessageData } from "./roll-visibility.mjs";
+
 export const INJURY_ROLL_CONFIGURATION = {
   abrasion: {
     label: "Draśnięcie",
@@ -98,7 +100,7 @@ async function selectInjuryType(actor, presetInjuryType = "", bruise = false) {
     `;
 
   return foundry.applications.api.DialogV2.input({
-    window: { title: bruise ? "Siniaki — Odporność na ból" : "Rzut na ranę" },
+    window: { title: `${bruise ? "Siniaki — Odporność na ból" : "Rzut na ranę"} — ${actor.name}`, minimizable: true },
     content: `
       ${injuryTypeField}
       ${bruise ? `<p>Siniaki: trudność i kary jak dla zwykłej rany tego poziomu.</p>
@@ -130,8 +132,9 @@ async function selectInjuryType(actor, presetInjuryType = "", bruise = false) {
   });
 }
 
-async function publishCriticalInjuryResult(actor, bruise = false) {
+async function publishCriticalInjuryResult(actor, bruise = false, privateRoll = false) {
   await foundry.documents.ChatMessage.create({
+    ...gmOnlyMessageData(privateRoll),
     speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
     content: [
       bruise ? "<strong>sK — siniaki krytyczne</strong>" : "<strong>Rana krytyczna</strong>",
@@ -149,9 +152,9 @@ async function publishCriticalInjuryResult(actor, bruise = false) {
   };
 }
 
-export async function rollPainResistanceForInjury(actor, presetInjuryType = "", { bruise = false } = {}) {
+export async function rollPainResistanceForInjury(actor, presetInjuryType = "", { bruise = false, privateRoll = false } = {}) {
   if (presetInjuryType === "critical") {
-    return publishCriticalInjuryResult(actor, bruise);
+    return publishCriticalInjuryResult(actor, bruise, privateRoll);
   }
 
   const formData = await selectInjuryType(actor, presetInjuryType, bruise);
@@ -165,7 +168,7 @@ export async function rollPainResistanceForInjury(actor, presetInjuryType = "", 
   }
 
   if (injuryType === "critical") {
-    return publishCriticalInjuryResult(actor, bruise);
+    return publishCriticalInjuryResult(actor, bruise, privateRoll);
   }
 
   const attributeKey = bruise ? String(formData.attributeKey ?? "charakter") : "charakter";
@@ -224,6 +227,7 @@ export async function rollPainResistanceForInjury(actor, presetInjuryType = "", 
   const penaltyVariant = testPassed ? "mniejsza kara" : "większa kara";
 
   await roll.toMessage({
+    ...gmOnlyMessageData(privateRoll),
     speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
     flavor: [
       `<strong>${bruise ? BRUISE_CODES[injuryType] : injuryConfiguration.label} — test Odporności na ból</strong>`,
@@ -243,7 +247,7 @@ export async function rollPainResistanceForInjury(actor, presetInjuryType = "", 
       prepareTestResultMessage(numberOfSuccesses),
       `<div style="margin-top: 8px; font-weight: bold; text-align: center;">Kara z rany: ${penaltyPercent}% (${penaltyVariant})</div>`
     ].join("<br>")
-  });
+  }, privateRoll ? { messageMode: "gm" } : {});
 
   // Zwracamy komplet rozstrzygnięcia, aby kolejny etap mógł na jego podstawie
   // utworzyć Item rany bez ponownego liczenia testu.

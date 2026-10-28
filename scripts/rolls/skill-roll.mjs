@@ -1,3 +1,4 @@
+import { gmOnlyMessageData } from "./roll-visibility.mjs";
 import {
   DIFFICULTY_LABELS,
   DIFFICULTY_MODIFIERS,
@@ -261,10 +262,11 @@ export async function rollSkill(actor, skillKey, options = {}) {
     attributeKey: selectedAttributeKey,
     skillKey,
     fixedDifficultyIndex: options.fixedDifficultyIndex ?? null,
-    fixedPenaltyPercent: options.fixedPenaltyPercent ?? 0
+    fixedPenaltyPercent: options.fixedPenaltyPercent ?? 0,
+    modal: options.modal ?? true
   });
 
-  if (testConfiguration === null) {
+  if (testConfiguration === null || (options.canRoll && !options.canRoll())) {
     return;
   }
 
@@ -294,6 +296,7 @@ export async function rollSkill(actor, skillKey, options = {}) {
   );
 
   const roll = await new foundry.dice.Roll("3d20").evaluate();
+  if (options.canRoll && !options.canRoll()) return;
   const dieResults = roll.dice[0].results.map((dieResultData) => dieResultData.result);
   const finalDifficultyIndex = calculateFinalDifficultyIndex(
     dieResults,
@@ -358,6 +361,7 @@ export async function rollSkill(actor, skillKey, options = {}) {
   }
 
   await roll.toMessage({
+    ...gmOnlyMessageData(options.privateRoll),
     speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
     flavor: [
       `<strong>${testTitle}</strong>`,

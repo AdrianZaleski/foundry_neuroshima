@@ -10,6 +10,7 @@ import {
   calculateAttributeValue,
   describeModifierSources
 } from "../effects/modifiers.mjs";
+import { gmOnlyMessageData } from "./roll-visibility.mjs";
 
 // Klucze są technicznymi nazwami zapisanymi w modelu danych,
 // a wartości są polskimi nazwami wyświetlanymi użytkownikowi.
@@ -33,7 +34,7 @@ function prepareDieResultsDescription(dieResults, successThreshold) {
 export async function rollAttribute(actor, attributeKey, {
   initialDifficultyIndex, fixedDifficultyIndex = null, fixedTestType = "",
   configurationTitle = "Ustawienia testu", testTitle: customTestTitle = "", testDescription = "",
-  modal = true, canRoll = () => true
+  modal = true, canRoll = () => true, privateRoll = false
 } = {}) {
   // Odczytujemy właściwy współczynnik na podstawie przycisku klikniętego na karcie.
   const attribute = actor.system.attributes[attributeKey];
@@ -127,6 +128,7 @@ export async function rollAttribute(actor, attributeKey, {
 
   // Gotowy rzut publikujemy na czacie jako wiadomość przypisaną do postaci.
   await roll.toMessage({
+    ...gmOnlyMessageData(privateRoll),
     speaker: foundry.documents.ChatMessage.getSpeaker({ actor }),
     flavor: [
       `<strong>${testTitle}</strong>`,
@@ -141,6 +143,6 @@ export async function rollAttribute(actor, attributeKey, {
       `Próg sukcesu: ${successThreshold}`,
       ...resultDescriptionLines
     ].join("<br>")
-  });
+  }, privateRoll ? { messageMode: "gm" } : {});
   return { ...rollResult, testType, finalDifficultyIndex, successThreshold };
 }

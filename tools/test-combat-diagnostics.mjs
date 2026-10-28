@@ -25,4 +25,16 @@ test("Raport odróżnia aktywnego strzelca od dwóch uczestników rozliczonego p
   assert.equal(report.combat.meleeDuels.length, 1);
   assert.equal(report.combat.meleeBlocksAdvance, false);
   assert.deepEqual(report.combat.turnOrder, ["participant2", "participant0", "participant1"]);
+  const getFlag = combat.getFlag;
+  const reaction = { id: "reaction", remaining: 1, targetTokenId: "hidden-target" };
+  const watch = { id: "watch", angle: 45, alertRangeMeters: 20, alertsEnabled: true };
+  combat.getFlag = (scope, key) => key === "preparedReaction" ? [reaction] : getFlag(scope, key);
+  actors[2].getFlag = (scope, key) => key === "preparedWatch" ? [watch] : null;
+  game.user.isGM = true;
+  const reactionReport = prepareCombatDiagnostics(actors[2]);
+  assert.equal(reactionReport.combat.combatants[2].actionBlockReason, "preparedReaction");
+  assert.deepEqual(reactionReport.inspectedActor.preparedWatch, watch);
+  assert.deepEqual(reactionReport.combat.preparedReaction, reaction);
+  game.user.isGM = false;
+  assert.deepEqual(prepareCombatDiagnostics(actors[2]).combat.preparedReaction, { active: true });
 });

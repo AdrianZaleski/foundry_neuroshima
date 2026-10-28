@@ -31,6 +31,29 @@
 
 ## Czas, anulowanie i zapis
 
+### W broni i w zapasie — 2026-10-13
+
+- `currentAmmunition` oznacza wyłącznie załadowane naboje, od 0 do
+  `magazineCapacity`. Zapas to osobne Itemy typu `ammunition`, pole
+  `quantity`. Zapas jest wspólny dla zgodnych broni; nie należy wpisywać
+  jego kopii do każdego magazynka.
+- Karta broni i panel „Broń — co dalej?” pokazują oddzielnie naboje w broni
+  oraz sumę zgodnych zapasów w ekwipunku. Karta broni pozwala dodać zapas
+  przez standardowy podgląd/wybór kompendium i uruchomić przeładowanie.
+- Edycja karty oraz haki tworzenia i aktualizacji Itemów odrzucają liczbę
+  nabojów przekraczającą pojemność, także po jej zmniejszeniu. Starsze
+  błędne wpisy pozostają dostępne do korekty, lecz nie pozwalają strzelać.
+  Nie przenosimy ani nie usuwamy nadmiaru automatycznie: jego znaczenie
+  (cały zapas czy naboje poza bronią) wymaga rozstrzygnięcia użytkownika.
+- Dwa naboje w obrzynie i 15 w zapasie oznaczają 17 posiadanych nabojów.
+  Po dwóch wystrzałach broń jest pusta, zapas nadal wynosi 15. Po zakończeniu
+  przeładowania dwóch nabojów: w broni 2/2, w zapasie 13.
+- Ręczna korekta liczby w broni nie zastępuje przeładowania i nie pobiera
+  nabojów z zapasu. Przy 15 nabojach łącznie można ustawić pustą broń i 15
+  sztuk w zapasie, następnie wykonać przeładowanie.
+
+### Przebieg czynności
+
 - W aktywnej walce czynność rozpoczyna się tylko we własnej kolejce,
   w wolnym segmencie. Zmiana stanu następuje w ostatnim segmencie czynności.
   Akcje dłuższe niż trzy segmenty przechodzą do następnych rund.

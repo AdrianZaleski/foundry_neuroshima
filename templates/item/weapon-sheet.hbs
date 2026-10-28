@@ -69,19 +69,28 @@
     {{/if}}
   {{/unless}}
 
-  <h3>Magazynek</h3>
+  <h3>Amunicja w broni</h3>
 
   <label>
-    Pojemność magazynka
+    Pojemność broni (magazynek / komory)
     <input type="number" name="system.magazineCapacity" value="{{system.magazineCapacity}}" min="0" step="1">
   </label>
 
   <label>
-    Aktualna liczba nabojów
+    Naboje załadowane w broni
     <input type="number" name="system.currentAmmunition" value="{{system.currentAmmunition}}" min="0" max="{{system.magazineCapacity}}" step="1">
   </label>
 
   {{!-- Te wartości są uzupełniane automatycznie podczas przeładowania. --}}
+  <p>To tylko naboje gotowe do strzału, najwyżej {{system.magazineCapacity}}. Zapas noszony przy postaci dodaj osobno jako Amunicję w ekwipunku.</p>
+  <small>Ręczna korekta tego pola nie pobiera nabojów z zapasu. Do ładowania użyj przeładowania.</small>
+  {{#if ammunitionError}}<p role="alert"><strong>{{ammunitionError}}</strong></p>{{/if}}
+  {{#if hasAmmunitionOwner}}
+    <p><strong>W zapasie (poza bronią): {{ammunitionReserve}} szt.</strong> zgodnej amunicji. Naboje w innych broniach nie są wliczane.</p>
+    <button type="button" data-action="addAmmunitionStock">Dodaj amunicję do zapasu</button>
+    <button type="button" data-action="reloadWeapon">Przeładuj z zapasu</button>
+  {{/if}}
+
   <p><strong>Załadowany wariant:</strong> {{system.loadedAmmunitionSourceCode}}</p>
   <p><strong>Masa amunicji w magazynku:</strong> {{system.loadedAmmunitionWeight}} kg</p>
 
@@ -91,7 +100,7 @@
     Próg niezawodności
     <input type="number" name="system.misfireRoll" value="{{system.misfireRoll}}" min="1" max="20" step="1">
   </label>
-  <small>Naturalny wynik strzału równy lub niższy jest bezpieczny. Wyższy uruchamia rzut na zacięcie.</small>
+  <small>Wynik wyższy od progu uruchamia rzut na rodzaj zacięcia. Naturalna 20 zawsze powoduje zacięcie, także przy progu 20.</small>
 
   <label>
     Stan broni
@@ -100,6 +109,9 @@
     </select>
   </label>
   <p><strong>Ostatni rzut na zacięcie:</strong> {{system.jamSeverityRoll}}</p>
+
+  <label><input type="checkbox" name="system.hasOpticalSight" {{checked system.hasOpticalSight}}> Zamontowany celownik optyczny</label>
+  <p>Przy strzale snajperskim użycie lunety daje −40%. Nie wpisuj tej premii ponownie w celności broni ani w dodatkowych modyfikatorach.</p>
 
   <label>
     Modyfikator celności w procentach

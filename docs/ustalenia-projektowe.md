@@ -204,7 +204,7 @@
 - Strzał bez zacięcia zużywa jeden nabój niezależnie od trafienia.
 - Jeżeli wynik uruchamia zacięcie, system nie odejmuje naboju, ponieważ broń nie wystrzeliła.
 - Zacięta broń nie wystrzeliwuje. Nawet jeśli sam test trafienia był udany, system nie określa lokacji, nie zadaje obrażeń i nie uruchamia testu Odporności na ból celu.
-- Naturalny wynik kości porównujemy niezależnie z progiem niezawodności broni. Wynik równy albo niższy jest bezpieczny, a wynik wyższy uruchamia dodatkowy rzut k20 na zacięcie.
+- Naturalny wynik kości porównujemy niezależnie z progiem niezawodności broni. Wynik wyższy uruchamia dodatkowy rzut k20 na rodzaj zacięcia. Naturalna `20` zawsze oznacza zacięcie, również przy niezawodności `20` — „Pechowa 20-tka”, podręcznik 1.5, s. 183 (PDF s. 184). Poprawiono 2026-10-12; wcześniejszy warunek samego przekroczenia progu pomijał ten wyjątek.
 - Wynik zacięcia `1–10` oznacza lekkie zacięcie, `11–18` poważne zacięcie, a `19–20` krytyczne zacięcie.
 - Stan zacięcia jest zapisywany na konkretnym egzemplarzu broni. Zaciętej broni nie można wybrać do kolejnego strzału.
 

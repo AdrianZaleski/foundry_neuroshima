@@ -287,6 +287,15 @@ test("zacięcie nie odejmuje naboju i nie uruchamia cyklu po wystrzale", async (
   assert.equal(f.action().resolved, true);
 });
 
+test("pojedynczy strzał: naturalna 20 zacina mimo niezawodności 20 i wyjaśnia przyczynę", async () => {
+  const f = await shotFixture({ natural: 20, reliability: 20 });
+  assert.equal(await resolveSingleShot(f.actor), true);
+  assert.equal(f.gun.system.currentAmmunition, 2);
+  assert.equal(f.gun.system.jamState, "minor");
+  assert.equal(f.rolls(), 2);
+  assert.match(f.messages.find(message => message.flavor?.includes("<strong>Strzał:")).flavor, /Naturalna 20/);
+});
+
 test("odłożenie broni podczas okna strzału blokuje rzut oraz zużycie naboju", async () => {
   const f = await shotFixture();
   foundry.applications.api.DialogV2.input = async () => { f.actor.system.hands.right = ""; return { skillKey: "pistolety" }; };

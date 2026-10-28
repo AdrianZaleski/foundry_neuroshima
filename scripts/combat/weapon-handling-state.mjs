@@ -1,9 +1,13 @@
+import { magazineError } from "./ammunition-stock.mjs";
+
 // Stan egzemplarza jest niezależny od sprawności (zacięcia) oraz amunicji.
 export function weaponHandlingState(actor, weapon) {
   const hands = actor.system.hands ?? {};
   const heldHands = [hands.left, hands.right].filter(id => id === weapon.id).length;
   const requiredHands = weapon.system.requiredHands === 2 ? 2 : 1;
   const reasons = [];
+  const ammunitionError = magazineError(weapon.system);
+  if (ammunitionError) reasons.push(ammunitionError);
   if (!heldHands) reasons.push("Broń schowana");
   else if (heldHands < requiredHands) reasons.push("Wymaga obu dłoni");
   if (weapon.system.requiresPreparation && !weapon.system.prepared) reasons.push("Wymaga dodatkowego przygotowania wskazanego przez MG");
@@ -11,7 +15,7 @@ export function weaponHandlingState(actor, weapon) {
   if (weapon.system.needsCycling) reasons.push("Wymaga przeładowania mechanizmu");
   if (weapon.system.jamState !== "ready") reasons.push("Zacięta");
   if (!(weapon.system.currentAmmunition > 0)) reasons.push("Brak amunicji");
-  return { heldHands, requiredHands, canShoot: reasons.length === 0,
+  return { heldHands, requiredHands, ammunitionError, canShoot: reasons.length === 0,
     locationLabel: heldHands === 2 ? "W obu dłoniach" : hands.left === weapon.id ? "W lewej dłoni" : hands.right === weapon.id ? "W prawej dłoni" : "Schowana",
     readinessLabel: reasons.length ? reasons.join(" • ") : "Gotowa do strzału" };
 }
@@ -78,6 +82,7 @@ export function planWeaponHandling(actor, configuration) {
       if (!weapon.system.requiresCycling || !weapon.system.needsCycling) throw new Error("Ta broń nie oczekuje ręcznego przeładowania mechanizmu po strzale.");
       itemUpdates.push({ _id: weapon.id, "system.needsCycling": false });
     } else if (["changeMagazine", "loadRevolverRound"].includes(code)) {
+      if (state.ammunitionError) throw new Error(state.ammunitionError);
       const otherItem = [actor.system.hands?.left, actor.system.hands?.right]
         .some(id => id && id !== weapon.id && actor.items.get(id));
       if (otherItem) throw new Error("Przeładowanie wymaga wolnej dłoni pomocniczej. Odłóż drugi przedmiot.");

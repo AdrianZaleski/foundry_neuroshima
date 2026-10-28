@@ -3,6 +3,69 @@ import { test } from "node:test";
 import { openItemAddition, getAdditionCatalog } from "../scripts/sheets/item-addition.mjs";
 import { setupItemAddition } from "./helpers/item-addition-fixture.mjs";
 
+test("dodawanie z broni filtruje kaliber, zachowuje warianty i pozwala zwinąć oba okna", async () => {
+  const { actor, addPack, dialogs, saved } = setupItemAddition();
+  const entries = [
+    { _id: "a", name: "Śrut", type: "ammunition", system: { ammunitionSymbol: "AMMO_SH_12", quantity: 5 } },
+    { _id: "b", name: "Breneka", type: "ammunition", system: { ammunitionSymbol: "AMMO_SH_12" } },
+    { _id: "c", name: "Nabój 9 mm", type: "ammunition", system: { ammunitionSymbol: "AMMO_9" } },
+    { _id: "d", name: "Nieznany kaliber", type: "ammunition", system: {} }
+  ];
+  const pack = addPack(entries);
+  let indexFields;
+  pack.getIndex = async ({ fields }) => { indexFields = fields; return new Map(entries.map(entry => [entry._id, entry])); };
+  const weapon = { name: "Obrzyn", system: { ammunitionCode: "AMMO_SH_12" } };
+  const draft = await openItemAddition(actor, "ammunition", { ammunitionWeapon: weapon });
+  assert.ok(indexFields.includes("system.ammunitionSymbol"));
+  assert.match(dialogs[0].content, /Śrut/);
+  assert.match(dialogs[0].content, /Breneka/);
+  assert.doesNotMatch(dialogs[0].content, /Nabój 9 mm|Nieznany kaliber/);
+  assert.equal(dialogs[0].modal, false);
+  assert.equal(dialogs[0].window.minimizable, true);
+  assert.equal(draft.constructor.DEFAULT_OPTIONS.window.minimizable, true);
+  assert.equal(draft.item.system.ammunitionSymbol, "AMMO_SH_12");
+  assert.equal((await draft._prepareContext({})).lockedAmmunitionLabel, "12 gauge");
+  draft.formData = { "system.quantity": 15 };
+  await draft.confirmAddition();
+  assert.equal(saved[0].system.quantity, 15);
+  assert.equal(saved[0].system.ammunitionSymbol, "AMMO_SH_12");
+  const unrestricted = await getAdditionCatalog("ammunition");
+  assert.equal(unrestricted[0].entries.length, 4);
+});
+
+test("brak pasującego kompendium pozwala stworzyć tylko wariant kalibru broni", async () => {
+  const { actor, addPack, saved, warnings } = setupItemAddition();
+  addPack([{ _id: "a", name: "9 mm", type: "ammunition", system: { ammunitionSymbol: "AMMO_9" } }]);
+  const weapon = { name: "Obrzyn", system: { ammunitionCode: "AMMO_SH_12" } };
+  const sheet = await openItemAddition(actor, "ammunition", { ammunitionWeapon: weapon });
+  sheet.formData = { "system.ammunitionSymbol": "AMMO_9" };
+  await sheet.confirmAddition();
+  assert.equal(saved.length, 0);
+  assert.equal(warnings.length, 1);
+  sheet.formData = { "system.ammunitionSymbol": "AMMO_SH_12" };
+  weapon.system.ammunitionCode = "AMMO_9";
+  await sheet.confirmAddition();
+  assert.equal(saved.length, 0);
+  weapon.system.ammunitionCode = "";
+  assert.equal(await openItemAddition(actor, "ammunition", { ammunitionWeapon: weapon }), null);
+});
+
+test("wybór zgodnego wpisu zachowuje statystyki, a zmiana kalibru w źródle blokuje dodanie", async () => {
+  const { actor, addPack, saved, errors } = setupItemAddition();
+  const source = { _id: "a", name: "Śrut", type: "ammunition", system: { ammunitionSymbol: "AMMO_SH_12", unitPrice: 2, description: "Opis" } };
+  const pack = addPack([source]);
+  foundry.applications.api.DialogV2.input = async () => ({ choice: "0" });
+  const weapon = { name: "Obrzyn", system: { ammunitionCode: "AMMO_SH_12" } };
+  const sheet = await openItemAddition(actor, "ammunition", { ammunitionWeapon: weapon });
+  await sheet.confirmAddition();
+  assert.equal(saved[0].system.unitPrice, 2);
+  assert.equal(saved[0].system.description, "Opis");
+  pack.getDocument = async () => ({ ...source, system: { ammunitionSymbol: "AMMO_9" } });
+  assert.equal(await openItemAddition(actor, "ammunition", { ammunitionWeapon: weapon }), null);
+  assert.equal(errors.length, 1);
+  assert.equal(saved.length, 1);
+});
+
 test("edycja, Enter, akcje formularza i anulowanie nie zapisują nowej pozycji", async () => {
   const { actor, saved } = setupItemAddition();
   const sheet = await openItemAddition(actor, "disease");

@@ -135,7 +135,7 @@ export async function selectTestConfiguration(
     `;
   const formData = await foundry.applications.api.DialogV2.input({
     classes: ["neuroshima-test-dialog"],
-    window: { title: windowTitle, resizable: true },
+    window: { title: windowTitle, resizable: true, minimizable: true },
     position: { width: 520 },
     content: `
       <div class="ns-test-settings">

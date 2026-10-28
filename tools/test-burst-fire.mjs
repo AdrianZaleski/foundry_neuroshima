@@ -10,7 +10,7 @@ async function setup({mode="fullAuto", natural=18, ammo=30, rate=3, damage="D_K"
   const f=fixture(); let rolls=0;
   Object.assign(f.actor.system,{attributes:{zrecznosc:{base:dexterity}},skills:{bronMaszynowa:{base:skill}},background:{},activeModifiers:[]});
   f.actor.system.hands.right="gun";
-  Object.assign(f.gun.system,{currentAmmunition:ammo,prepared:true,attackTypes:"S,A",fireRate:rate,misfireRoll:reliability,damageCode:damage,armorPenetration:0});
+  Object.assign(f.gun.system,{magazineCapacity:30,currentAmmunition:ammo,prepared:true,attackTypes:"S,A",fireRate:rate,misfireRoll:reliability,damageCode:damage,armorPenetration:0});
   const items=[];items.get=id=>items.find(item=>item.id===id);
   const targetActor={id:"victim",uuid:"Actor.victim",type:"character",isOwner:true,name:"Cel",items,system:{attributes:{charakter:{base:12}},skills:{odpornoscNaBol:{base:0}},background:{},activeModifiers:[]},
     async createEmbeddedDocuments(type,records){const added=records.map(record=>({...structuredClone(record),id:record._id}));items.push(...added);return added;}};
@@ -61,6 +61,16 @@ test("krótka i długa seria kończą się zgodnie z kosztem",async()=>{
     if(mode==="burstLong")await advanceSegmentTurn(f.combat);
     assert.equal(f.action().resolved,true);assert.equal(f.action().burst.totalFired,mode==="burstShort"?3:9);}
 });
+
+test("seria zapisana przed dodaniem wymaganej Budowy do kontroli broni może być dokończona", async () => {
+  const f = await setup(); f.gun.system.requiredStrength = 8;
+  await resolveSingleShot(f.actor);
+  const oldSnapshot = JSON.parse(f.action().burst.weaponSnapshot);
+  delete oldSnapshot.requiredStrength;
+  f.action().burst.weaponSnapshot = JSON.stringify(oldSnapshot);
+  await advanceSegmentTurn(f.combat);
+  assert.equal(f.action().burst.totalFired, 9); assert.equal(f.gun.system.currentAmmunition, 21);
+});
 test("pusty magazynek kończy ogień w segmencie ostatnich dostępnych pocisków",async()=>{
   const f=await setup({ammo:5});await resolveSingleShot(f.actor);await advanceSegmentTurn(f.combat);
   assert.equal(f.gun.system.currentAmmunition,0);assert.equal(f.action().resolved,true);assert.equal(f.action().endsAtTick,2);
@@ -85,9 +95,10 @@ test("zacięcie kończy serię bez zużycia amunicji",async()=>{
   const f=await setup({natural:20,reliability:10});await resolveSingleShot(f.actor);
   assert.equal(f.gun.system.currentAmmunition,30);assert.equal(f.gun.system.jamState,"minor");assert.equal(f.action().resolved,true);
 });
-test("naturalna 20 bez zacięcia zużywa amunicję, lecz nie trafia",async()=>{
+test("naturalna 20 zacina także broń z niezawodnością 20, bez zużycia amunicji i trafień",async()=>{
   const f=await setup({natural:20,mode:"burstShort"});await resolveSingleShot(f.actor);
-  assert.equal(f.gun.system.currentAmmunition,27);assert.equal(f.targetActor.items.length,0);
+  assert.equal(f.gun.system.currentAmmunition,30);assert.equal(f.targetActor.items.length,0);
+  assert.equal(f.gun.system.jamState,"minor");assert.equal(f.rolls(),2);
 });
 test("osobna rana dla każdego trafienia; punkty Umiejętności wydawane raz",async()=>{
   const f=await setup({natural:7,skill:2,mode:"burstLong"});f.reply({skillKey:"bronMaszynowa"},{die0Points:2});

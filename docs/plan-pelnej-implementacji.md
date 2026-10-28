@@ -142,13 +142,29 @@ Do dodania:
 - seria krótka, seria długa i ogień ciągły — wdrożone dla jednego celu
   (2026-10-06); koszt, amunicja, jeden rzut, trafienia i rany segmentami:
   [opis obsługi](serie-i-ogien-ciagly.md),
-- korygowanie i przenoszenie ognia,
-- seria trzystrzałowa,
-- strzał śrutem,
-- strzał wieloma spustami,
-- strzał z biodra,
-- strzał snajperski,
-- przygotowany strzał,
+- korygowanie i przenoszenie ognia — wdrożone 2026-10-10 jako reguła
+  dodatkowa długiej serii i ognia ciągłego; plan kilku celów w segmencie,
+  3 pociski za 1 PP, limit korekty, warunki nowego celu i podgląd przed
+  zatwierdzeniem ([obsługa i interpretacje](serie-i-ogien-ciagly.md)),
+- seria trzystrzałowa — wdrożona 2026-10-10 dla oznaczenia B: 1 segment,
+  do 3 pocisków, wspólne rozliczenie trafień i obrażeń serii,
+- strzał śrutem — wdrożony 2026-10-11: progi 2/5/10/20 m, draśnięcia
+  według PS, osobne lokacje i pancerz, PP 0, wznowienie rozliczenia bez
+  ponownego zużycia naboju; stożek na mapie 60° (regulowany), strefy
+  2/5/10/20 m, kierunek i lista postaci w obszarze; od 2026-10-12
+  rozliczenie wszystkich postaci w stożku (wspólny test i PS, osobne
+  dystanse, pancerze i rany), wykluczenia MG i zwijane okna
+  ([obsługa i granice](strzal-srutem.md)),
+- strzał wieloma spustami — odłożony do potwierdzenia zasad w podręczniku,
+- strzał z biodra — wdrożony 2026-10-16: dobycie i strzał w 2 segmentach,
+  +60%, 1k20, tylko schowany pistolet lub rewolwer i wolna dłoń,
+- strzał snajperski — wdrożony 2026-10-16: uzgodnione 3 segmenty mierzenia
+  + strzał 3k20, także spokojny strzał poza walką; jawna luneta −40%
+  ([obsługa i interpretacje](strzaly-specjalne.md)),
+- przygotowany strzał — wdrożony 2026-10-25: sektory 45°/2 segmenty
+  i 90°/1 segment, kierunek na mapie, czuwanie, Wypatrywanie i reakcja MG
+  poza zwykłą kolejką; strzał pojedynczy/celowany, także śrut
+  ([obsługa i granice](przygotowany-strzal.md)),
 - granaty, granatniki i pozostała broń miotana,
 - eksplozje, obszar działania i rozrzut niecelnego rzutu.
 
@@ -344,7 +360,12 @@ pozostaje do potwierdzenia. Szczegóły i pozostały zakres:
 
 Wybrać kolejny większy etap zgodnie z aktualnymi priorytetami powyżej.
 Warunki strzału (ruch, widoczność, postawa, osłona i wybrana lokacja)
-oraz serie i ogień ciągły w jeden cel zostały wdrożone.
-Następny proponowany etap to korygowanie i przenoszenie ognia.
+oraz serie, ogień ciągły, korygowanie i przenoszenie ognia zostały wdrożone.
+Osobna seria trzystrzałowa `B` została również wdrożona.
+Strzał śrutem został wdrożony 2026-10-11 ([opis](strzal-srutem.md)).
+Strzał z biodra i snajperski zostały wdrożone 2026-10-16
+([opis](strzaly-specjalne.md)).
+W zakresie strzelania pozostają m.in. wiele spustów i pozostałe
+warianty wymienione wyżej.
 Nie rozwijamy obecnie skutków ran poszczególnych lokacji —
 użytkownik wskazał niepełny opis tych zasad w podręczniku.

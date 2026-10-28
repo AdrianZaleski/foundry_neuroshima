@@ -56,9 +56,9 @@ export async function selectArmorForHit(actor, location, damageType = "ballistic
       `<option value="${item.id}">${foundry.utils.escapeHTML(item.name)} — Red. ${reduction}, Wyt. ${currentDurability}</option>`
     )).join("");
     const formData = await foundry.applications.api.DialogV2.input({
-      window: { title: `Pancerz: ${HIT_LOCATION_LABELS[location]}` },
+      window: { title: `Pancerz: ${actor.name} — ${HIT_LOCATION_LABELS[location]}`, minimizable: true },
       content: `<p>Wybierz element, który przyjmuje trafienie. Redukcje nie sumują się.</p><select name="armorId">${options}</select>`,
-      ok: { label: "Wybierz", icon: "fas fa-shield-halved" }, rejectClose: false, modal: true
+      ok: { label: "Wybierz", icon: "fas fa-shield-halved" }, rejectClose: false, modal: false
     });
     selected = candidates.find(({ item }) => item.id === formData?.armorId) ?? selected;
   }

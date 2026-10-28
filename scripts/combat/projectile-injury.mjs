@@ -6,12 +6,12 @@ import { rollPainResistanceForInjury } from "../rolls/injury-roll.mjs";
 // lub awaria zapisu nie powtarza testu bólu ani zużycia pancerza.
 export async function resolveProjectileInjury(hit, target, weapon, persist) {
   if (hit.completed) return true;
-  if (!target?.isOwner) { ui.notifications.warn("Obrażenia serii oczekują na MG lub właściciela celu. MG może wznowić je na karcie strzelca."); return false; }
+  if (!target?.isOwner) { ui.notifications.warn("Obrażenia strzału oczekują na MG lub właściciela celu. MG może wznowić je na karcie strzelca."); return false; }
   const save = async changes => { hit = { ...hit, ...changes }; await persist(hit); };
   if (!hit.location) {
-    const answer = await foundry.applications.api.DialogV2.input({ window: { title: `Lokacja pocisku ${hit.bullet} — decyzja MG` },
-      content: `<p>Wynik lokacji ${hit.locationRoll} wykracza poza tabelę 1–19. Wskaż lokację uzgodnioną z MG.</p><select name="location">${Object.entries(HIT_LOCATION_LABELS).map(([key,label])=>`<option value="${key}">${label}</option>`).join("")}</select>`,
-      ok: { label: "Zatwierdź lokację" }, rejectClose: false, modal: true });
+    const answer = await foundry.applications.api.DialogV2.input({ window: { title: `Lokacja: ${hit.label ?? `pocisk ${hit.bullet}`} — ${target.name}`, minimizable: true },
+      content: `<p>Wyliczona lokacja ${hit.locationRoll} wykracza poza tabelę 1–19. Nie oznacza automatycznie trafienia w głowę.</p><p>Reguła kolejnych trafień nie określa lokacji poza tabelą. Wybierz miejsce uzgodnione z MG.</p><select name="location" required><option value="" disabled selected>Wybierz lokację ustaloną z MG</option>${Object.entries(HIT_LOCATION_LABELS).map(([key,label])=>`<option value="${key}">${label}</option>`).join("")}</select>`,
+      ok: { label: "Zatwierdź lokację" }, rejectClose: false, modal: false });
     if (!answer || !Object.hasOwn(HIT_LOCATION_LABELS, answer.location)) return false;
     await save({ location: answer.location });
   }
@@ -23,15 +23,15 @@ export async function resolveProjectileInjury(hit, target, weapon, persist) {
     await save({ damage, armorId: armor?.covered ? armor.item.id : null });
   }
   if (!hit.damage.prevented && !hit.pain) {
-    const pain = await rollPainResistanceForInjury(target, hit.damage.injuryType);
+    const pain = await rollPainResistanceForInjury(target, hit.damage.injuryType, { privateRoll: weapon.privateRoll });
     if (!pain) return false;
     await save({ pain });
   }
   if (!hit.damage.prevented && !target.items.get(hit.id)) {
-    await target.createEmbeddedDocuments("Item", [{ _id: hit.id, name: `${hit.damage.finalDamageName} — pocisk ${hit.bullet}`,
+    await target.createEmbeddedDocuments("Item", [{ _id: hit.id, name: `${hit.damage.finalDamageName} — ${hit.label ?? `pocisk ${hit.bullet}`}`,
       type: "injury", system: { injuryType: hit.pain.injuryType, location: hit.location, penaltyPercent: hit.pain.penaltyPercent,
-        description: `${weapon.name}: seria, pocisk ${hit.bullet}; lokacja ${HIT_LOCATION_LABELS[hit.location]}.` },
-      flags: { neuroshima: { burstHitId: hit.id } } }], { keepId: true });
+        description: `${weapon.name}: ${weapon.injurySource ?? "seria"}, ${hit.label ?? `pocisk ${hit.bullet}`}; lokacja ${HIT_LOCATION_LABELS[hit.location]}.` },
+      flags: { neuroshima: { burstHitId: hit.id, ...(weapon.privateRoll ? { privateInjury: true } : {}) } } }], { keepId: true });
   }
   if (hit.armorId && hit.damage.armorDurabilityLoss > 0) {
     const armor = target.items.get(hit.armorId);

@@ -12,6 +12,7 @@ export class NeuroshimaWeaponDataModel extends foundry.abstract.TypeDataModel {
       preparationDescription: new StringField({ initial: "", blank: true }),
       prepared: new BooleanField({ initial: false }),
       safetyOn: new BooleanField({ initial: false }),
+      hasOpticalSight: new BooleanField({ initial: false }),
       requiresCycling: new BooleanField({ initial: false }),
       needsCycling: new BooleanField({ initial: false }),
       // Wymóg chwytu ustala MG dla egzemplarza; nie zgadujemy go z nazwy.

@@ -8,7 +8,7 @@ import { prepareWeaponGuidance } from "../scripts/sheets/weapon-guidance.mjs";
 function readyWeapon(attackTypes = "S") {
   const f = fixture();
   f.actor.system.hands = { left: "gun", right: "gun" };
-  Object.assign(f.gun.system, { prepared: true, currentAmmunition: 30, attackTypes, fireRate: 2 });
+  Object.assign(f.gun.system, { prepared: true, currentAmmunition: 30, magazineCapacity: 30, attackTypes, fireRate: 2 });
   return f;
 }
 

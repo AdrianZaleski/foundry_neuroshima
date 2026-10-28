@@ -47,12 +47,34 @@ function environment() {
 }
 const proceed = { testType: "open", difficultyIndex: 0, customPenaltyPercent: 0 };
 
+test("przytomność po ukrytej ranie: rzut i komunikat tylko dla MG", async () => {
+  const env = environment();
+  foundry.documents.ChatMessage.getWhisperRecipients = () => [{ id: "gm" }];
+  const Roll = foundry.dice.Roll;
+  foundry.dice.Roll = class extends Roll {
+    async toMessage(data, options = {}) {
+      if (options.messageMode !== "gm") delete data.whisper;
+      return super.toMessage(data);
+    }
+  };
+  const injury = env.injury("private", "serious");
+  const getFlag = injury.getFlag;
+  injury.getFlag = (scope, key) => key === "privateInjury" ? true : getFlag(scope, key);
+  await registerConsciousnessInjury(injury);
+  env.answers.push(proceed);
+  await resolveConsciousness(env.actor, { manual: false });
+  assert.equal(env.messages.length, 2);
+  assert.ok(env.messages.every(message => message.whisper?.includes("gm")));
+  assert.equal(prepareConsciousness(env.actor).hasPending, false);
+});
+
 test("okna przytomności nie blokują czatu; zamknięcie nadal zachowuje oczekujący test", async () => {
   const env = environment();
   env.answers.push({ reason: "serious" }, null);
   await resolveConsciousness(env.actor);
   assert.equal(env.dialogs.length, 2);
   assert.ok(env.dialogs.every(dialog => dialog.modal === false));
+  assert.ok(env.dialogs.every(dialog => dialog.window.minimizable === true));
   assert.equal(env.rolls, 0);
   assert.equal(prepareConsciousness(env.actor).hasPending, true);
   env.answers.push(proceed);

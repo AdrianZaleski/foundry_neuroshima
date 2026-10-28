@@ -3,6 +3,8 @@ import { openItemAddition } from "./item-addition.mjs";
 import { requestWeaponHandling, resolveWeaponHandling } from "../combat/weapon-handling.mjs";
 import { prepareWeaponGuidance } from "./weapon-guidance.mjs";
 import { startWeaponShot } from "../combat/ranged-shot.mjs";
+import { overwatchCardContext } from "../combat/overwatch.mjs";
+import { overwatchAction } from "../combat/overwatch-interface.mjs";
 import { prepareHeldEquipment, configureHeldEquipment } from "./held-equipment.mjs";
 import { captureFieldState, restoreFieldState } from "./sheet-view-state.mjs";
 import { ATTRIBUTE_LABELS, rollAttribute } from "../rolls/attribute-roll.mjs";
@@ -484,6 +486,8 @@ export class NeuroshimaCharacterSheet extends HandlebarsApplicationMixin(ActorSh
       reloadWeapon: this.#onReloadWeapon,
       handleWeapon: this.#onHandleWeapon,
       nextWeaponStep: this.#onNextWeaponStep,
+      specialWeaponShot: this.#onSpecialWeaponShot,
+      overwatch: this.#onOverwatch,
       resolveWeaponHandling: this.#onResolveWeaponHandling,
 
       createMeleeWeapon: this.#onCreateMeleeWeapon,
@@ -624,10 +628,12 @@ export class NeuroshimaCharacterSheet extends HandlebarsApplicationMixin(ActorSh
     context.genderOptions = { "": "Nie określono", female: "Kobieta", male: "Mężczyzna", other: "Inna" };
     context.system = this.actor.system;
     context.combatStatus = prepareActorCombatStatus(this.actor);
+    context.overwatch = overwatchCardContext(this.actor);
     context.weaponGuidance = this.actor.items.filter(item => item.type === "weapon")
       .map(item => prepareWeaponGuidance(this.actor, item, context.combatStatus, Boolean(game.combat?.started)));
     context.heldWeaponGuidance = context.weaponGuidance.filter(item => item.heldHands);
-    context.quickWeaponGuidance = context.heldWeaponGuidance.length ? context.heldWeaponGuidance : context.weaponGuidance;
+    context.quickWeaponGuidance = context.heldWeaponGuidance.length
+      ? context.weaponGuidance.filter(item => item.heldHands || item.canHipShot) : context.weaponGuidance;
     // Wartości z bieżących Itemów, tak jak w rzutach; nie z wcześniejszego
     // przygotowania modelu, które może poprzedzać przygotowanie cech Actora.
     context.skillFinalValues = Object.fromEntries(
@@ -1604,6 +1610,17 @@ export class NeuroshimaCharacterSheet extends HandlebarsApplicationMixin(ActorSh
       if (status.action?.effectCode === "clearMinorJam" && !status.action.isPending && !status.action.resolved) await resolveMinorJamClearing(this.actor);
     }
     else await requestWeaponHandling(this.actor, action, weapon.id);
+    this.render();
+  }
+
+  static async #onSpecialWeaponShot(event, target) {
+    if (!["hipShot", "sniperShot"].includes(target.dataset.mode)) return;
+    await startWeaponShot(this.actor, target.dataset.itemId, target.dataset.mode);
+    this.render();
+  }
+
+  static async #onOverwatch(event, target) {
+    await overwatchAction(this.actor, target.dataset.command);
     this.render();
   }
 

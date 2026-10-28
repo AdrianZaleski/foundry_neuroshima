@@ -1,6 +1,8 @@
 import { SHOT_CONDITION_FIELDS, calculateShotConditions, shotNumericInput, shotPercent } from "./shot-conditions.mjs";
 import { calculateRangeModifier } from "./range.mjs";
 import { calculateDifficultyIndexFromPercentage, DIFFICULTY_LABELS } from "../rolls/roll-helpers.mjs";
+import { supportsBuckshot, buckshotProfile } from "./buckshot.mjs";
+import { specialShotModifiers } from "./special-shots.mjs";
 
 const selected = value => value === true || value === "true" || value === "on";
 
@@ -21,11 +23,21 @@ export function shotConditionsHtml() {
 // Ta sama funkcja zasila podgląd oraz zatwierdzony strzał.
 export function evaluateShotConfiguration(input, context) {
   const conditions = calculateShotConditions(input);
+  const special = specialShotModifiers(input, context);
   const includeRange = selected(input.includeRange);
   const distanceText = String(input.distanceMeters ?? "").trim();
   const distanceMeters = distanceText ? shotNumericInput(distanceText, "Odległość do celu", { min: 0 }) : null;
   const rangeResult = distanceMeters === null ? null : calculateRangeModifier(context.weapon, distanceMeters);
-  const blockers = [...conditions.blockers];
+  const blockers = [...conditions.blockers, ...special.blockers];
+  const ammunitionKind = String(input.ammunitionKind ?? "projectile");
+  let buckshot = null;
+  if (!["projectile", "buckshot"].includes(ammunitionKind)) blockers.push("Wybierz rodzaj pocisku.");
+  if (ammunitionKind === "buckshot") {
+    if (["hipShot", "sniperShot"].includes(context.actionCode)) blockers.push("Ten strzał specjalny rozliczamy pojedynczym pociskiem, bez trybu śrutu.");
+    if (!supportsBuckshot(context.weapon) || context.burst) blockers.push("Śrut wymaga strzelby lub trybu V i strzału pojedynczego (także celowanego).");
+    try { buckshot = buckshotProfile(distanceMeters); }
+    catch (error) { blockers.push(error.message); }
+  }
   if (includeRange && (!rangeResult?.supported || !rangeResult.inRange)) blockers.push(rangeResult?.supported
     ? `Cel poza zasięgiem standardowego strzału (maks. ${rangeResult.maximumDistance} m).`
     : "Wpisz odległość w metrach. Jeśli ustalasz zasięg ręcznie z MG, wyłącz modyfikator zasięgu.");
@@ -38,14 +50,14 @@ export function evaluateShotConfiguration(input, context) {
   const breakdown = [
     { label: "Rany strzelca", percent: woundPenalty }, { label: "Pancerz strzelca", percent: armorPenalty },
     { label: "Aktywne efekty", percent: effectModifier }, { label: includeRange ? "Zasięg" : "Zasięg — pominięty", percent: rangeModifier },
-    ...conditions.modifiers, { label: "Pozostałe modyfikatory", percent: customModifier }, { label: "Celność broni", percent: accuracyModifier },
+    ...conditions.modifiers, ...special.modifiers, { label: "Pozostałe modyfikatory", percent: customModifier }, { label: "Celność broni", percent: accuracyModifier },
     { label: "Ogień automatyczny — broń", percent: context.modeModifier ?? 0 }
   ];
   const totalDifficultyPercentage = breakdown.reduce((sum, entry) => sum + entry.percent, 0);
   const difficultyIndex = calculateDifficultyIndexFromPercentage(totalDifficultyPercentage);
   const difficultyBeforeRoll = Math.min(difficultyIndex + (context.skillLevel > 0 ? 0 : 1), DIFFICULTY_LABELS.length - 1);
   return { conditions, includeRange, distanceMeters, rangeResult, rangeModifier, woundPenalty, armorPenalty,
-    effectModifier, customModifier, totalDifficultyPercentage, difficultyBeforeRoll, breakdown, blockers };
+    effectModifier, customModifier, totalDifficultyPercentage, difficultyBeforeRoll, breakdown, blockers, ammunitionKind, buckshot };
 }
 
 export function describeShotRange({ includeRange, distanceMeters, rangeResult }) {
@@ -67,6 +79,7 @@ export function bindShotConfiguration(root, getContext) {
   const error = root.querySelector("[data-shot-error]");
   const submit = root.querySelector('[data-action="ok"]');
   const rangeDescription = root.querySelector("[data-shot-range]");
+  const damageDescription = root.querySelector("[data-shot-damage]");
   if (!summary || !details || !error) return;
   // Podsumowanie i przycisk pozostają widoczne przy przewijaniu warunków.
   const footer = form.querySelector(".form-footer");
@@ -77,12 +90,16 @@ export function bindShotConfiguration(root, getContext) {
       const context = getContext(input.skillKey);
       const result = evaluateShotConfiguration(input, context);
       if (rangeDescription) rangeDescription.textContent = describeShotRange(result);
+      if (damageDescription) damageDescription.textContent = result.ammunitionKind === "buckshot"
+        ? result.buckshot ? `Śrut: ${result.buckshot.label}. Draśnięć: tyle, ile PS wybranej kości. Przebicie Pancerza: 0. Każda rana podlega pancerzowi i zwykłym zasadom trafienia w głowę.` : "Śrut: uzupełnij odległość w zakresie 0–20 m."
+        : "Pojedynczy pocisk / breneka: obrażenia i Przebicie Pancerza z parametrów broni.";
       summary.textContent = `Razem ${shotPercent(result.totalDifficultyPercentage)} → ${DIFFICULTY_LABELS[result.difficultyBeforeRoll]}${context.skillLevel > 0 ? "" : " (w tym +1 PT za brak Umiejętności)"}`;
       details.textContent = result.breakdown.filter(entry => entry.percent).map(entry => `${entry.label}: ${shotPercent(entry.percent)}`).join(" · ") || "Brak modyfikatorów procentowych.";
       error.textContent = result.blockers.join(" ");
       if (submit) submit.disabled = result.blockers.length > 0;
     } catch (failure) {
       if (rangeDescription) rangeDescription.textContent = "Uzupełnij poprawne parametry, aby obliczyć modyfikator zasięgu.";
+      if (damageDescription) damageDescription.textContent = "Uzupełnij odległość, aby ustalić obrażenia.";
       summary.textContent = "Uzupełnij warunki strzału";
       details.textContent = "";
       error.textContent = failure.message;

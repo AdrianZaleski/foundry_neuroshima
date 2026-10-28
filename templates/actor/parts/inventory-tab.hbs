@@ -130,6 +130,8 @@
             <td>{{this.weight}} kg</td>
             <td>
               <button type="button" data-action="nextWeaponStep" data-item-id="{{this.id}}" {{#if this.disabled}}disabled{{/if}}>{{this.next.label}}</button>
+              {{#if this.canHipShot}}<button type="button" data-action="specialWeaponShot" data-item-id="{{this.id}}" data-mode="hipShot">Dobądź i strzel z biodra — 2 seg., +60%</button>{{/if}}
+              {{#if this.canSniperShot}}<button type="button" data-action="specialWeaponShot" data-item-id="{{this.id}}" data-mode="sniperShot">Strzał snajperski</button>{{/if}}
               <small>{{this.cost}}</small>
               <p><small>{{#if this.unavailable}}{{this.unavailable}}{{else}}{{this.next.explanation}}{{/if}}</small></p>
               <details data-sync="weapon-options-{{this.id}}"><summary>Więcej opcji</summary>
@@ -149,6 +151,7 @@
   </div>
 
   <h2>Amunicja</h2>
+  <p>Zapas noszony poza bronią. Przeładowanie przenosi z niego naboje do magazynka lub komór broni.</p>
 
   {{!-- Zapas amunicji nie obejmuje nabojów wpisanych w magazynkach broni. --}}
   <div class="ammunition">

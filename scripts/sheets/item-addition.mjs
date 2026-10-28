@@ -1,5 +1,6 @@
 import { preventDuplicateFeature } from "../effects/feature-duplicates.mjs";
 import { confirmPerkAddition } from "./feature-requirements.mjs";
+import { ammunitionNamesBySymbol } from "../catalogs/ammunition-compatibility.mjs";
 
 const names = {
   armor: "Nowy pancerz", disease: "Nowa choroba", medicine: "Nowy lek",
@@ -16,13 +17,14 @@ export function itemAdditionData(document) {
   ));
 }
 
-export async function getAdditionCatalog(type) {
+export async function getAdditionCatalog(type, { ammunitionSymbol = null } = {}) {
   const packs = [...game.packs.values()].filter(pack => pack.documentName === "Item" && pack.visible);
   const results = await Promise.allSettled(packs.map(async pack => {
-    const index = await pack.getIndex({ fields: ["type"] });
+    const index = await pack.getIndex({ fields: ammunitionSymbol === null ? ["type"] : ["type", "system.ammunitionSymbol"] });
     return {
       pack,
-      entries: [...index.values()].filter(entry => entry.type === type)
+      entries: [...index.values()].filter(entry => entry.type === type
+        && (ammunitionSymbol === null || String(entry.system?.ammunitionSymbol ?? "").trim() === ammunitionSymbol))
         .sort((a, b) => a.name.localeCompare(b.name, "pl"))
     };
   }));
@@ -41,7 +43,7 @@ export function createAdditionSheetClass(BaseSheet) {
       canImport: false,
       sheetConfig: false,
       ownershipConfig: false,
-      window: { resizable: true },
+      window: { resizable: true, minimizable: true },
       actions: {
         confirmAddition: function () { return this.confirmAddition(); },
         cancelAddition: function () { return this.close(); }
@@ -59,6 +61,8 @@ export function createAdditionSheetClass(BaseSheet) {
     async _prepareContext(options) {
       const context = await super._prepareContext(options);
       context.additionSource = this.additionSource;
+      context.lockedAmmunitionSymbol = this.requiredAmmunitionSymbol;
+      context.lockedAmmunitionLabel = ammunitionNamesBySymbol[this.requiredAmmunitionSymbol] ?? this.requiredAmmunitionSymbol;
       return context;
     }
 
@@ -77,6 +81,12 @@ export function createAdditionSheetClass(BaseSheet) {
         // Flush even a still-focused input before copying the draft.
         await this.submit();
         const data = itemAdditionData(this.item);
+        if (this.ammunitionWeapon && (data.type !== "ammunition"
+          || String(data.system?.ammunitionSymbol ?? "").trim() !== this.requiredAmmunitionSymbol
+          || String(this.ammunitionWeapon.system.ammunitionCode ?? "").trim() !== this.requiredAmmunitionSymbol)) {
+          ui.notifications.warn("Amunicja nie pasuje do tej broni. Otwórz ponownie dodawanie amunicji z karty broni.");
+          return;
+        }
         data.name = String(data.name ?? "").trim();
         if (!data.name) {
           ui.notifications.warn("Uzupełnij nazwę przed dodaniem do postaci.");
@@ -106,11 +116,17 @@ export function createAdditionSheetClass(BaseSheet) {
   };
 }
 
-export async function openItemAddition(actor, type, { system = {} } = {}) {
+export async function openItemAddition(actor, type, { system = {}, ammunitionWeapon = null } = {}) {
   if (!actor.isOwner || !Object.hasOwn(names, type)) return null;
+  const ammunitionSymbol = ammunitionWeapon ? String(ammunitionWeapon.system.ammunitionCode ?? "").trim() : null;
+  if (ammunitionWeapon && (type !== "ammunition" || !ammunitionSymbol)) {
+    ui.notifications.warn("Najpierw ustaw kaliber (rodzinę kompatybilności amunicji) na karcie broni.");
+    return null;
+  }
+  if (ammunitionWeapon) system = { ...system, ammunitionSymbol };
   let data = { name: names[type], type, system };
   let sourceLabel = "Własna pozycja";
-  const catalog = type === "injury" ? [] : await getAdditionCatalog(type);
+  const catalog = type === "injury" ? [] : await getAdditionCatalog(type, { ammunitionSymbol });
   if (catalog.length) {
     const escape = foundry.utils.escapeHTML;
     const choices = [];
@@ -122,14 +138,16 @@ export async function openItemAddition(actor, type, { system = {} } = {}) {
       return `<optgroup label="${escape(pack.metadata.label)}">${options}</optgroup>`;
     }).join("");
     const answer = await foundry.applications.api.DialogV2.input({
-      window: { title: `Dodawanie — ${names[type]}` },
+      window: { title: `Dodawanie — ${names[type]}`, minimizable: true },
       position: { width: 560 },
-      content: `<p>Wybierz pozycję z kompendium albo utwórz własną.</p>
+      content: `<p>${ammunitionWeapon
+        ? `Amunicja do broni ${escape(ammunitionWeapon.name)}: ${escape(ammunitionNamesBySymbol[ammunitionSymbol] ?? ammunitionSymbol)}. Wybierz pasujący wariant albo utwórz własny w tym kalibrze.`
+        : "Wybierz pozycję z kompendium albo utwórz własną."}</p>
         <div class="form-group"><label for="ns-addition-choice">Pozycja</label>
         <select id="ns-addition-choice" name="choice"><option value="custom">＋ Własna pozycja</option>${groups}</select></div>
         <p>W następnym oknie zobaczysz opis i statystyki oraz dostosujesz parametry. Zapis nastąpi dopiero po kliknięciu „Dodaj do postaci”.</p>`,
       ok: { label: "Dalej — podgląd i parametry", icon: "fa-solid fa-arrow-right" },
-      modal: true,
+      modal: false,
       rejectClose: false
     });
     if (!answer) return null;
@@ -139,6 +157,9 @@ export async function openItemAddition(actor, type, { system = {} } = {}) {
       try {
         const source = await choice.pack.getDocument(choice.id);
         if (!source || source.type !== type) throw new Error("Wpis jest niedostępny.");
+        if (ammunitionWeapon && String(source.system?.ammunitionSymbol ?? "").trim() !== ammunitionSymbol) {
+          throw new Error("Amunicja nie pasuje do tej broni.");
+        }
         data = itemAdditionData(source);
         sourceLabel = `${choice.pack.metadata.label} — ${source.name}`;
       } catch (error) {
@@ -153,6 +174,8 @@ export async function openItemAddition(actor, type, { system = {} } = {}) {
   const Sheet = createAdditionSheetClass(draft.sheet.constructor);
   const sheet = new Sheet({ document: draft });
   sheet.additionSource = sourceLabel;
+  sheet.ammunitionWeapon = ammunitionWeapon;
+  sheet.requiredAmmunitionSymbol = ammunitionSymbol;
   // Existing sheet actions (e.g. disease modifiers) also write only locally.
   draft.update = async changes => {
     draft.updateSource(changes);
