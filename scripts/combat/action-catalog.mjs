@@ -1,6 +1,8 @@
 import { BURST_MODES } from "./burst-fire.mjs";
+import { GRENADE_ACTIONS } from "./grenades.mjs";
 
 export const COMBAT_ACTIONS = {
+  ...GRENADE_ACTIONS,
   hipShot: {
     name: "Dobądź i strzel z biodra (+60%)", duration: 2,
     requiresTest: true, effectCode: "rangedShot", aimingBonusDice: 0

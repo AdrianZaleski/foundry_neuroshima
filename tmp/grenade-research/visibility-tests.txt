@@ -1,0 +1,54 @@
+✔ karta postaci ma wspólny nagłówek i przewijane zakładki nowego layoutu (16.7535ms)
+Neuroshima | Granaty Error: test awarii
+    at f.actor.update (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:98:128)
+    at commitGrenade (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:290:15)
+    at async file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:273:5
+    at async guarded (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:36:16)
+    at async TestContext.<anonymous> (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:99:16)
+    at async Test.run (node:internal/test_runner/test:1389:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:960:7)
+Neuroshima | Granaty Error: Wybuch i osłony rozlicza MG.
+    at assertGM (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:40:50)
+    at file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:363:5
+    at guarded (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:36:22)
+    at resolveGrenadeExplosion (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:362:10)
+    at TestContext.<anonymous> (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:113:65)
+    at async Test.run (node:internal/test_runner/test:1389:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:960:7)
+Neuroshima | Granaty Error: test awarii
+    at f.actor.update (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:148:106)
+    at commitGrenade (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:290:15)
+    at async file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:307:5
+    at async guarded (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:36:16)
+    at async TestContext.<anonymous> (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:149:16)
+    at async Test.run (node:internal/test_runner/test:1389:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:960:7)
+✔ granaty: kumulacja stref i granice podstawki (4.0589ms)
+✔ granaty: odległość ×3, Budowa, PP i niejednoznaczny wynik odłamka 5 (0.5654ms)
+✔ granaty: geometria obejmuje rzucającego, sojuszników i ukrytych, duplikaty raz (0.4086ms)
+✔ granaty: dobycie 2, zawleczka 1, anulowanie i zakaz skracania (4.1342ms)
+✔ granaty: wspólna pula Rzucania, jedna sztuka i zwolnienie dłoni (30.0684ms)
+✔ granaty: naturalna 20 daje chybienie, nadal zużywa granat (2.0535ms)
+✔ granaty: blokada pominięcia wyniku i blokada nieprzytomnego (1.6335ms)
+✔ granaty: wznowienie po awarii zapisu nie powtarza kości ani zużycia (5.3726ms)
+✔ granaty: wiele postaci i wznowienie bólu bez powielania ran (10.6516ms)
+✔ granaty: tylko MG rozlicza wybuch, oszołomienie daje jeden modyfikator +30% (2.4404ms)
+✔ granaty: wynik odłamka 5 czeka na MG, wznowienie nie ponawia rzutu; 20 nie rani (6.0345ms)
+✔ granaty: anulowanie listy nic nie rani, MG wyklucza postać i strefy niezależnie (2.73ms)
+✔ granaty: osłona pancerza zatrzymuje rany osobno, oszołomienie zostaje (4.0462ms)
+✔ granaty: nierzucony granat u nieprzytomnego, odzyskanie zapisu zużycia (3.3043ms)
+✔ zaznaczony poziom trafia do okna i obliczeń rzutu, a zwykły test pozostaje przeciętny (107.7684ms)
+✔ typ i bazowy poziom są na górze; dodatnia kara utrudnia, ujemna ułatwia (0.5357ms)
+✔ wybrany próg nie omija ran, a ustalona trudność zabiegu nadal ma pierwszeństwo (0.6313ms)
+✔ usunięcie rany z karą usuwa Item; anulowanie zachowuje ranę (1.9543ms)
+✔ dłonie rozróżniają dwa przedmioty, chwyt oburącz i brak dostępnego przedmiotu (0.6981ms)
+✔ wybór dłoni zapisuje oba pola razem i odrzuca przedmiot usunięty podczas wyboru (0.8703ms)
+✔ PD ma jedno edytowalne pole w formularzu, w nagłówku (8.7004ms)
+ℹ tests 22
+ℹ suites 0
+ℹ pass 22
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 439.7149

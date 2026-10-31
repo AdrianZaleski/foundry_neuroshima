@@ -45,7 +45,8 @@ function collectDiseaseModifierSources(actor) {
 }
 
 export function collectAutomaticModifierSources(actor) {
-  return [...collectDiseaseModifierSources(actor), ...collectBackgroundFeatureModifiers(actor)];
+  return [...collectDiseaseModifierSources(actor), ...collectBackgroundFeatureModifiers(actor),
+    ...(actor.getFlag?.("neuroshima", "grenadeStun") === true ? [{ id: "grenadeStun", source: "Oszołomienie po wybuchu", scope: "test.all", value: 30, expiresAt: "" }] : [])];
 }
 
 export function collectAttributeModifierSources(actor, attributeKey) {

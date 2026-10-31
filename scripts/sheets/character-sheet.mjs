@@ -6,6 +6,7 @@ import { startWeaponShot } from "../combat/ranged-shot.mjs";
 import { overwatchCardContext } from "../combat/overwatch.mjs";
 import { overwatchAction } from "../combat/overwatch-interface.mjs";
 import { prepareHeldEquipment, configureHeldEquipment } from "./held-equipment.mjs";
+import { prepareGrenades, requestGrenadeAction, resolveGrenadeAction, resolveGrenadeExplosion, detonateHeldGrenade, recoverGrenadeStun } from "../combat/grenade-interface.mjs";
 import { captureFieldState, restoreFieldState } from "./sheet-view-state.mjs";
 import { ATTRIBUTE_LABELS, rollAttribute } from "../rolls/attribute-roll.mjs";
 import { INJURY_LOCATIONS, prepareInjuryLocations } from "./injury-layout.mjs";
@@ -422,6 +423,13 @@ export class NeuroshimaCharacterSheet extends HandlebarsApplicationMixin(ActorSh
     classes: ["neuroshima", "character-sheet"],
     window: { resizable: true },
     actions: {
+      createGrenade: function () { return openItemAddition(this.actor, "grenade"); },
+      grenadeStep: function (_event, target) { return requestGrenadeAction(this.actor, "", target.dataset.itemId); },
+      resolveGrenade: function () { return resolveGrenadeAction(this.actor); },
+      grenadeExplosion: function (_event, target) { return resolveGrenadeExplosion(this.actor, target.dataset.explosionId); },
+      grenadeHeldExplosion: function (_event, target) { return detonateHeldGrenade(this.actor, target.dataset.itemId); },
+      recoverGrenadeStun: function () { return recoverGrenadeStun(this.actor); },
+      clearGrenadeStun: async function () { if (game.user.isGM) await this.actor.setFlag("neuroshima", "grenadeStun", false); },
       // Foundry wywoła tę metodę po kliknięciu elementu
       // posiadającego atrybut data-action="rollAttribute".
       rollAttribute: this.#onRollAttribute,
@@ -628,6 +636,7 @@ export class NeuroshimaCharacterSheet extends HandlebarsApplicationMixin(ActorSh
     context.genderOptions = { "": "Nie określono", female: "Kobieta", male: "Mężczyzna", other: "Inna" };
     context.system = this.actor.system;
     context.combatStatus = prepareActorCombatStatus(this.actor);
+    context.grenades = prepareGrenades(this.actor);
     context.overwatch = overwatchCardContext(this.actor);
     context.weaponGuidance = this.actor.items.filter(item => item.type === "weapon")
       .map(item => prepareWeaponGuidance(this.actor, item, context.combatStatus, Boolean(game.combat?.started)));
@@ -860,7 +869,7 @@ export class NeuroshimaCharacterSheet extends HandlebarsApplicationMixin(ActorSh
     // Actor może posiadać różne typy Itemów. Ta lista zawiera wyłącznie
     // zwykły ekwipunek; broń przygotowujemy osobno poniżej.
     context.equipmentItems = this.actor.items
-      .filter((item) => item.type === "equipment")
+      .filter((item) => ["equipment", "grenade"].includes(item.type))
       .map((item) => ({
         id: item.id,
         name: item.name,

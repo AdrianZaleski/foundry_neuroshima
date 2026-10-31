@@ -3,6 +3,7 @@ import { confirmPerkAddition } from "./feature-requirements.mjs";
 import { ammunitionNamesBySymbol } from "../catalogs/ammunition-compatibility.mjs";
 
 const names = {
+  grenade: "Nowy granat",
   armor: "Nowy pancerz", disease: "Nowa choroba", medicine: "Nowy lek",
   equipment: "Nowy przedmiot", weapon: "Nowa broń", meleeWeapon: "Nowa broń ręczna",
   ammunition: "Nowa amunicja", perk: "Nowa sztuczka", trait: "Nowa cecha", injury: "Nowa rana"

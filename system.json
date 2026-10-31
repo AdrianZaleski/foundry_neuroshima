@@ -18,6 +18,7 @@
       "character": {}
     },
     "Item": {
+      "grenade": {},
       "equipment": {},
       "weapon": {},
       "ammunition": {},

@@ -165,8 +165,13 @@ Do dodania:
   i 90°/1 segment, kierunek na mapie, czuwanie, Wypatrywanie i reakcja MG
   poza zwykłą kolejką; strzał pojedynczy/celowany, także śrut
   ([obsługa i granice](przygotowany-strzal.md)),
-- granaty, granatniki i pozostała broń miotana,
-- eksplozje, obszar działania i rozrzut niecelnego rzutu.
+- granaty zaczepne i obronne — wdrożone 2026-10-29 według podstawki:
+  czynności 2+1+2 segmenty, test Rzucania, obszar wybuchu, odłamki,
+  rany wszystkich zatwierdzonych przez MG postaci i oszołomienie;
+  punkt chybienia, osłony i moment wybuchu zatwierdza MG
+  ([obsługa i niejednoznaczności](granaty.md)),
+- granatniki i pozostała broń miotana,
+- inne materiały wybuchowe i ich obszary działania.
 
 Obecnie pole dodatkowego modyfikatora pozwala MG ręcznie uwzględnić część tych
 warunków, ale nie zastępuje właściwej mechaniki.

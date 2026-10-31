@@ -797,3 +797,14 @@
 .neuroshima-overwatch-dialog button { white-space: normal; height: auto; min-height: 36px; }
 .ns-overwatch-panel { border-left: 4px solid #9a7436; margin-block: 12px; }
 .ns-overwatch-panel button { margin: 3px 4px 3px 0; }
+.neuroshima-grenade-dialog { max-width: calc(100vw - 24px); max-height: calc(100vh - 24px); }
+.neuroshima-grenade-dialog .window-content, .neuroshima-grenade-dialog .dialog-form { min-height: 0; overflow: hidden; }
+.neuroshima-grenade-dialog .dialog-form { display: flex; flex-direction: column; }
+.neuroshima-grenade-dialog .dialog-content { min-height: 0; overflow-y: auto; }
+.neuroshima-grenade-dialog .form-footer { flex: 0 0 auto; }
+.neuroshima-grenade-dialog label, .grenade-sheet label { display: flex; flex-direction: column; gap: 6px; margin-block: 12px; min-width: 0; }
+.neuroshima-grenade-dialog label:has(input[type="checkbox"]) { flex-direction: row; align-items: center; }
+.neuroshima-grenade-dialog p { line-height: 1.45; }
+.neuroshima-grenade-dialog fieldset { padding: 12px; margin-block: 12px; min-width: 0; }
+.neuroshima-grenade-dialog legend { font-weight: bold; }
+.neuroshima-grenade-dialog button { white-space: normal; height: auto; min-height: 36px; }

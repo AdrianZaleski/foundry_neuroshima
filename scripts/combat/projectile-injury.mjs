@@ -10,13 +10,13 @@ export async function resolveProjectileInjury(hit, target, weapon, persist) {
   const save = async changes => { hit = { ...hit, ...changes }; await persist(hit); };
   if (!hit.location) {
     const answer = await foundry.applications.api.DialogV2.input({ window: { title: `Lokacja: ${hit.label ?? `pocisk ${hit.bullet}`} — ${target.name}`, minimizable: true },
-      content: `<p>Wyliczona lokacja ${hit.locationRoll} wykracza poza tabelę 1–19. Nie oznacza automatycznie trafienia w głowę.</p><p>Reguła kolejnych trafień nie określa lokacji poza tabelą. Wybierz miejsce uzgodnione z MG.</p><select name="location" required><option value="" disabled selected>Wybierz lokację ustaloną z MG</option>${Object.entries(HIT_LOCATION_LABELS).map(([key,label])=>`<option value="${key}">${label}</option>`).join("")}</select>`,
+      content: `<p>Wyliczona lokacja ${hit.locationRoll} wykracza poza tabelę 1–19. Nie oznacza automatycznie trafienia w głowę.</p><p>${foundry.utils.escapeHTML(weapon.locationExplanation ?? "Reguła kolejnych trafień nie określa lokacji poza tabelą. Wybierz miejsce uzgodnione z MG.")}</p><select name="location" required><option value="" disabled selected>Wybierz lokację ustaloną z MG</option>${Object.entries(HIT_LOCATION_LABELS).map(([key,label])=>`<option value="${key}">${label}</option>`).join("")}</select>`,
       ok: { label: "Zatwierdź lokację" }, rejectClose: false, modal: false });
     if (!answer || !Object.hasOwn(HIT_LOCATION_LABELS, answer.location)) return false;
     await save({ location: answer.location });
   }
   if (!hit.damage) {
-    const armor = await selectArmorForHit(target, hit.location, "ballistic");
+    const armor = weapon.armorType === "none" ? null : await selectArmorForHit(target, hit.location, weapon.armorType ?? "ballistic");
     const damage = resolveDamage({ damageCode: weapon.damageCode, naturalResult: hit.locationRoll,
       hitLocation: hit.location, armorReduction: armor?.covered ? armor.reduction : 0, armorPenetration: weapon.armorPenetration });
     if (!damage) throw new Error("Nieprawidłowy kod obrażeń broni.");

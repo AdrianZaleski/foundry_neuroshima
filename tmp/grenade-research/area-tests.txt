@@ -1,0 +1,52 @@
+✔ granaty: kumulacja stref i granice podstawki (3.4713ms)
+✔ granaty: odległość ×3, Budowa, PP i niejednoznaczny wynik odłamka 5 (0.6927ms)
+✔ granaty: geometria obejmuje rzucającego, sojuszników i ukrytych, duplikaty raz (0.4711ms)
+✔ granaty: dobycie 2, zawleczka 1, anulowanie i zakaz skracania (9.6298ms)
+Neuroshima | Granaty Error: test awarii
+    at f.actor.update (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:139:128)
+    at commitGrenade (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:295:15)
+    at async file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:278:5
+    at async guarded (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:36:16)
+    at async TestContext.<anonymous> (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:140:16)
+    at async Test.run (node:internal/test_runner/test:1389:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:960:7)
+Neuroshima | Granaty Error: Wybuch i osłony rozlicza MG.
+    at assertGM (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:40:50)
+    at file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:379:5
+    at guarded (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:36:22)
+    at resolveGrenadeExplosion (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:378:10)
+    at TestContext.<anonymous> (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:154:65)
+    at async Test.run (node:internal/test_runner/test:1389:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:960:7)
+Neuroshima | Granaty Error: test awarii
+    at f.actor.update (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:189:106)
+    at commitGrenade (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:295:15)
+    at async file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:312:5
+    at async guarded (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:36:16)
+    at async TestContext.<anonymous> (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:190:16)
+    at async Test.run (node:internal/test_runner/test:1389:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:960:7)
+✔ granaty: istniejące kompendium amunicji rozpoznaje tylko zaczepny i obronny (11.5561ms)
+✔ granaty: panel reaguje na dodanie i usunięcie pozycji, zachowuje zerowy zapas bez akcji (1.426ms)
+✔ granaty: granat z amunicji daje się dobyć, odbezpieczyć i rzucić z jednorazowym zużyciem (78.4239ms)
+✔ granaty: wspólna pula Rzucania, jedna sztuka i zwolnienie dłoni (3.4641ms)
+✔ granaty: naturalna 20 daje chybienie, nadal zużywa granat (4.866ms)
+✔ granaty: blokada pominięcia wyniku i blokada nieprzytomnego (2.5789ms)
+✔ granaty: wznowienie po awarii zapisu nie powtarza kości ani zużycia (8.129ms)
+✔ granaty: wiele postaci i wznowienie bólu bez powielania ran (6.6856ms)
+✔ granaty: tylko MG rozlicza wybuch, oszołomienie daje jeden modyfikator +30% (1.7014ms)
+✔ granaty: wynik odłamka 5 czeka na MG, wznowienie nie ponawia rzutu; 20 nie rani (5.2313ms)
+✔ granaty: anulowanie listy nic nie rani, MG wyklucza postać i strefy niezależnie (4.4741ms)
+✔ granaty: osłona pancerza zatrzymuje rany osobno, oszołomienie zostaje (1.7854ms)
+✔ granaty: nierzucony granat u nieprzytomnego, odzyskanie zapisu zużycia (2.6211ms)
+✔ granaty: zatwierdzenie domyślnego formularza wybuchu nakłada rany wszystkim w strefach (5.243ms)
+✔ granaty: domyślne odłamki leżącego są wypełnione, MG może skorygować rany i odłamki (4.9528ms)
+✔ granaty: odtworzenie zgłoszenia — zaczepny przy 3,19 i 3,48 m oszałamia bez ran (4.8355ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 412.1763

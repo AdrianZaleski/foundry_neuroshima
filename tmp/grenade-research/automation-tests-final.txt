@@ -1,0 +1,53 @@
+✔ Raport odróżnia aktywnego strzelca od dwóch uczestników rozliczonego pojedynku (5.069ms)
+✔ granaty: kumulacja stref i granice podstawki (3.4661ms)
+✔ granaty: odległość ×3, Budowa, PP i niejednoznaczny wynik odłamka 5 (0.7531ms)
+✔ granaty: geometria obejmuje rzucającego, sojuszników i ukrytych, duplikaty raz (0.8005ms)
+✔ granaty: dobycie 2, zawleczka 1, anulowanie i zakaz skracania (5.5297ms)
+Neuroshima | Granaty Error: test awarii
+    at f.actor.update (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:139:128)
+    at commitGrenade (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:290:15)
+    at async file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:273:5
+    at async guarded (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:36:16)
+    at async TestContext.<anonymous> (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:140:16)
+    at async Test.run (node:internal/test_runner/test:1389:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:960:7)
+Neuroshima | Granaty Error: Wybuch i osłony rozlicza MG.
+    at assertGM (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:40:50)
+    at file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:374:5
+    at guarded (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:36:22)
+    at resolveGrenadeExplosion (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:373:10)
+    at TestContext.<anonymous> (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:154:65)
+    at async Test.run (node:internal/test_runner/test:1389:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:960:7)
+Neuroshima | Granaty Error: test awarii
+    at f.actor.update (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:189:106)
+    at commitGrenade (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:290:15)
+    at async file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:307:5
+    at async guarded (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:36:16)
+    at async TestContext.<anonymous> (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:190:16)
+    at async Test.run (node:internal/test_runner/test:1389:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:960:7)
+✔ granaty: istniejące kompendium amunicji rozpoznaje tylko zaczepny i obronny (7.5873ms)
+✔ granaty: panel reaguje na dodanie i usunięcie pozycji, zachowuje zerowy zapas bez akcji (2.9969ms)
+✔ granaty: granat z amunicji daje się dobyć, odbezpieczyć i rzucić z jednorazowym zużyciem (24.1492ms)
+✔ granaty: wspólna pula Rzucania, jedna sztuka i zwolnienie dłoni (1.5342ms)
+✔ granaty: naturalna 20 daje chybienie, nadal zużywa granat (0.9437ms)
+✔ granaty: blokada pominięcia wyniku i blokada nieprzytomnego (1.2724ms)
+✔ granaty: wznowienie po awarii zapisu nie powtarza kości ani zużycia (7.0077ms)
+✔ granaty: wiele postaci i wznowienie bólu bez powielania ran (6.5858ms)
+✔ granaty: tylko MG rozlicza wybuch, oszołomienie daje jeden modyfikator +30% (1.0746ms)
+✔ granaty: wynik odłamka 5 czeka na MG, wznowienie nie ponawia rzutu; 20 nie rani (1.8835ms)
+✔ granaty: anulowanie listy nic nie rani, MG wyklucza postać i strefy niezależnie (3.3177ms)
+✔ granaty: osłona pancerza zatrzymuje rany osobno, oszołomienie zostaje (2.4989ms)
+✔ granaty: nierzucony granat u nieprzytomnego, odzyskanie zapisu zużycia (3.3896ms)
+✔ granaty: zatwierdzenie domyślnego formularza wybuchu nakłada rany wszystkim w strefach (4.8144ms)
+✔ granaty: domyślne odłamki leżącego są wypełnione, MG może skorygować rany i odłamki (2.713ms)
+✔ granaty: odtworzenie zgłoszenia — zaczepny przy 3,19 i 3,48 m oszałamia bez ran (2.0068ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 375.9181

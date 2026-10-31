@@ -144,7 +144,8 @@
 - Przy identycznych wynikach system zgłasza remis. Remisujący wykonują ponowne rzuty albo rozstrzygają oddanie Inicjatywy poza automatyzacją.
 - Przycisk na karcie Actora zapisuje wynik w aktywnej walce, jeżeli Actor jest jej uczestnikiem. Poza walką publikuje wyłącznie wynik testu na czacie.
 - Aktualizacja 2026-10-06: serie i ogień ciągły w jeden cel działają —
-  [obsługa i zakres](serie-i-ogien-ciagly.md). Granaty pozostają odłożone.
+  [obsługa i zakres](serie-i-ogien-ciagly.md). Granaty dodano 2026-10-29
+  według podstawki 1.5 — [obsługa i zakres](granaty.md).
 - Jedna runda walki składa się z trzech globalnych segmentów. W każdym segmencie uczestnicy otrzymują kolejno moment działania zgodnie z Inicjatywą.
 - Natywna kolejność uczestników w Combat Trackerze nie jest duplikowana. Dodatkowy licznik zapisany na walce określa aktualny segment.
 - Akcja ma nazwę, koszt od jednego do trzech segmentów oraz wyliczony moment zakończenia.
@@ -155,7 +156,7 @@
 - Pierwsza wersja pozwala wpisywać dowolną nazwę akcji. Powiązanie konkretnych działań z testami, bronią i amunicją nastąpi w kolejnych etapach.
 - Deklaracja udostępnia katalog podstawowych akcji z podręcznika oraz opcję własnej akcji.
   Od 2026-10-06 obejmuje też krótką i długą serię oraz ogień ciągły.
-  Rzuty granatem pozostają poza zakresem.
+  Od 2026-10-29 obejmuje także dobycie, odbezpieczenie i rzut granatem (2+1+2 segmenty).
 - Akcje katalogowe mają stały koszt jednego, dwóch albo trzech segmentów oraz informację, czy wymagają testu.
 - Strzał występuje w trzech wariantach: zwykły kosztuje `1` segment i używa `1k20`, celowany kosztuje `2` segmenty i używa `2k20`, a długo celowany kosztuje `3` segmenty i używa `3k20`.
 - Oznaczenie „wymaga testu” uruchamia obecnie właściwy rzut tylko dla pojedynczego strzału. Pozostałe testowane akcje zostaną podłączone osobno.

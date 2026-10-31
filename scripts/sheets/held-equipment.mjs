@@ -1,5 +1,5 @@
 import { requestHeldEquipmentChange } from "../combat/weapon-handling.mjs";
-const HANDHELD_TYPES = new Set(["weapon", "meleeWeapon", "equipment", "ammunition", "medicine", "armor"]);
+const HANDHELD_TYPES = new Set(["weapon", "meleeWeapon", "equipment", "ammunition", "medicine", "armor", "grenade"]);
 
 export function prepareHeldEquipment(actor) {
   const items = actor.items.filter(item => HANDHELD_TYPES.has(item.type)

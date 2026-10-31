@@ -49,6 +49,7 @@ function serializeCombatant(combatant, combat) {
     effectiveSegmentAction: getSegmentAction(combatant),
     actorCombatStatus: status,
     preparedWatch: actor ? getWatch(actor) : null,
+    grenadeExplosions: game.user.isGM ? actor?.getFlag?.(SYSTEM_ID, "grenadeExplosions") ?? {} : undefined,
     meleeDuelHostId: duel?.hostId ?? null,
     meleeRoundSpent: actor ? meleeRoundSpent(combat, actor.id) : false,
     actionBlockReason: !actor ? "missingActor" : !status?.inCombat ? "actorNotMatched"
@@ -84,6 +85,7 @@ export function prepareCombatDiagnostics(actor) {
       combatStatus: combat ? prepareActorCombatStatus(actor, combat) : null,
       standaloneMeleeDuel: actor.getFlag?.(SYSTEM_ID, "meleeDuel") ?? null,
       preparedWatch: getWatch(actor),
+      grenadeExplosions: game.user.isGM ? actor.getFlag?.(SYSTEM_ID, "grenadeExplosions") ?? {} : undefined,
       ...prepareFeatureDiagnostics(actor)
     } : null,
     targets: [...game.user.targets].map((token) => ({

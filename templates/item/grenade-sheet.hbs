@@ -1,0 +1,14 @@
+<section style="overflow-y:auto; padding:12px;">
+  <label>Nazwa<input type="text" name="name" value="{{item.name}}" required></label>
+  <label>Rodzaj<select name="system.grenadeKind">{{selectOptions grenadeKinds selected=system.grenadeKind}}</select></label>
+  <label>Liczba granatów (łącznie z trzymanym)<input type="number" name="system.quantity" value="{{system.quantity}}" min="0" step="1" required></label>
+  <label>Masa jednej sztuki<input type="number" name="system.unitWeight" value="{{system.unitWeight}}" min="0" step="any"></label>
+  <select name="system.weightUnit">{{selectOptions weightUnitOptions selected=system.weightUnit}}</select>
+  <label>Cena<input type="number" name="system.price" value="{{system.price}}" min="0" step="any"></label>
+  <label>Opis<textarea name="system.description" rows="3">{{system.description}}</textarea></label>
+  <h3>Podstawka 1.5</h3>
+  <p>Dobądź: 2 seg. → wyciągnij zawleczkę: 1 seg. → rzuć: 2 seg. Zapas zmniejsza się o jedną sztukę po rzucie.</p>
+  <p>Zaczepny: do 1 m Krytyczna, 2 m Ciężka, 3 m Lekka, 4 m przewrócenie i oszołomienie.</p>
+  <p>Obronny: do 5 m Krytyczna, 10 m Ciężka, 15 m Lekka, 20 m przewrócenie i oszołomienie. Odłamki do 30 m.</p>
+  <p>Rany stref sumują się. Liczba odłamków nie sumuje się. Moment wybuchu i osłony zatwierdza MG.</p>
+</section>

@@ -1,0 +1,46 @@
+Neuroshima | Granaty Error: test awarii
+    at f.actor.update (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:98:128)
+    at commitGrenade (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:290:15)
+    at async file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:273:5
+    at async guarded (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:36:16)
+    at async TestContext.<anonymous> (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:99:16)
+    at async Test.run (node:internal/test_runner/test:1389:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:960:7)
+Neuroshima | Granaty Error: Wybuch i osłony rozlicza MG.
+    at assertGM (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:40:50)
+    at file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:363:5
+    at guarded (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:36:22)
+    at resolveGrenadeExplosion (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:362:10)
+    at TestContext.<anonymous> (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:113:65)
+    at async Test.run (node:internal/test_runner/test:1389:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:960:7)
+Neuroshima | Granaty Error: test awarii
+    at f.actor.update (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:148:106)
+    at commitGrenade (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:290:15)
+    at async file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:307:5
+    at async guarded (file:///D:/Python_Kurs/foundry_neuroshima/scripts/combat/grenade-interface.mjs:36:16)
+    at async TestContext.<anonymous> (file:///D:/Python_Kurs/foundry_neuroshima/tools/test-grenades.mjs:149:16)
+    at async Test.run (node:internal/test_runner/test:1389:7)
+    at async Test.processPendingSubtests (node:internal/test_runner/test:960:7)
+✔ granaty: kumulacja stref i granice podstawki (3.6306ms)
+✔ granaty: odległość ×3, Budowa, PP i niejednoznaczny wynik odłamka 5 (0.3311ms)
+✔ granaty: geometria obejmuje rzucającego, sojuszników i ukrytych, duplikaty raz (0.3723ms)
+✔ granaty: dobycie 2, zawleczka 1, anulowanie i zakaz skracania (5.7814ms)
+✔ granaty: wspólna pula Rzucania, jedna sztuka i zwolnienie dłoni (35.1426ms)
+✔ granaty: naturalna 20 daje chybienie, nadal zużywa granat (3.2571ms)
+✔ granaty: blokada pominięcia wyniku i blokada nieprzytomnego (1.7718ms)
+✔ granaty: wznowienie po awarii zapisu nie powtarza kości ani zużycia (2.5062ms)
+✔ granaty: wiele postaci i wznowienie bólu bez powielania ran (11.3655ms)
+✔ granaty: tylko MG rozlicza wybuch, oszołomienie daje jeden modyfikator +30% (1.7459ms)
+✔ granaty: wynik odłamka 5 czeka na MG, wznowienie nie ponawia rzutu; 20 nie rani (2.7062ms)
+✔ granaty: anulowanie listy nic nie rani, MG wyklucza postać i strefy niezależnie (4.3171ms)
+✔ granaty: osłona pancerza zatrzymuje rany osobno, oszołomienie zostaje (1.8954ms)
+✔ granaty: nierzucony granat u nieprzytomnego, odzyskanie zapisu zużycia (1.8781ms)
+ℹ tests 14
+ℹ suites 0
+ℹ pass 14
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 365.0398

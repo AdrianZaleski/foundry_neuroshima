@@ -128,6 +128,7 @@ export function prepareActorCombatStatus(actor, combat = game.combat) {
       isCurrent: consumesCurrentSegment,
       isPending: consumesCurrentSegment && action.endsAtTick > currentTick,
       canFinishEarly: isActiveTurn
+        && action.effectCode !== "grenade"
         && !isSpecialShot(action)
         && !unconscious
         && !action.buckshot
@@ -138,12 +139,13 @@ export function prepareActorCombatStatus(actor, combat = game.combat) {
         && action.effectCode !== "weaponHandling"
         && action.effectCode !== "clearMinorJam",
       canInterrupt: isActiveTurn
+        && !action.grenadeResult
         && !hasPendingRangedDamage(action, actor)
         && consumesCurrentSegment
         && !action.resolved
         && (
           action.endsAtTick > currentTick
-          || ["rangedShot", "clearMinorJam", "weaponHandling"].includes(action.effectCode)
+          || ["rangedShot", "clearMinorJam", "weaponHandling", "grenade"].includes(action.effectCode)
         ),
       finishEarlyLabel: action.effectCode === "rangedShot"
         ? "Zakończ wcześniej i strzel"
@@ -177,6 +179,9 @@ export function prepareActorCombatStatus(actor, combat = game.combat) {
       canResolveHandling: !unconscious && isActiveTurn && consumesCurrentSegment
         && action.effectCode === "weaponHandling" && action.endsAtTick === currentTick
         && Boolean(action.handlingConfiguration) && !action.interrupted && !action.resolved,
+      canResolveGrenade: isActiveTurn && consumesCurrentSegment && (!unconscious || Boolean(action.grenadeResult))
+        && action.effectCode === "grenade" && action.endsAtTick === currentTick
+        && Boolean(action.grenadeConfiguration) && !action.interrupted && !action.resolved,
       canAdvanceAfterAction: isActiveTurn
         && consumesCurrentSegment
         && (action.endsAtTick === currentTick || action.burst?.lastTick === currentTick)
@@ -185,7 +190,7 @@ export function prepareActorCombatStatus(actor, combat = game.combat) {
           ||
           action.resolved
           || action.interrupted
-          || !["rangedShot", "clearMinorJam", "weaponHandling"].includes(action.effectCode)
+          || !["rangedShot", "clearMinorJam", "weaponHandling", "grenade"].includes(action.effectCode)
         ),
       resolveShotLabel: action.buckshot ? "Dokończ rozliczenie śrutu" : isBurstAction(action) ? "Rozlicz pociski bieżącego segmentu" : "Rozstrzygnij strzał",
       burstDescription: action.burst ? `Wystrzelono: ${action.burst.totalFired}; trafienia: ${action.burst.totalHits}. ${action.burst.fireControl ? `Cel: ${action.burst.fireControl.target.name}; korekta ${action.burst.fireControl.correctedPoints}/${action.burst.fireControl.limit} PP. ` : ""}${action.burst.segment && !action.burst.segment.completed ? "Dokończ oczekujące obrażenia." : ""}` : "",
@@ -259,6 +264,7 @@ export async function declareSegmentAction(actor, actionName, duration, metadata
     effectCode: metadata.effectCode ?? "",
     aimingBonusDice: metadata.actionCode === "sniperShot" ? 2 : metadata.actionCode === "hipShot" ? 0 : Number(metadata.aimingBonusDice) || 0,
     ...(metadata.handlingConfiguration ? { handlingConfiguration: metadata.handlingConfiguration } : {}),
+    ...(metadata.grenadeConfiguration ? { grenadeConfiguration: metadata.grenadeConfiguration } : {}),
     startedRound: round,
     startedSegment: segment,
     startedAtTick: currentTick,
@@ -302,6 +308,10 @@ async function changeCurrentAction(actor, changeType) {
   const { combat, combatant } = activeParticipant;
   const action = getSegmentAction(combatant);
   if (action?.effectCode === "melee") return false;
+  if (action?.grenadeResult) {
+    ui.notifications.warn("Rzut granatem już wykonano. Dokończ jego zapis bez powtarzania kości.");
+    return false;
+  }
   if (hasPendingBuckshotDamage(action, actor)) {
     ui.notifications.warn("Śrut już wystrzelono. Dokończ jego obrażenia na karcie strzelca.");
     return false;
@@ -310,7 +320,7 @@ async function changeCurrentAction(actor, changeType) {
     ui.notifications.warn("Dokończ obrażenia oddanych pocisków. Możesz potem przerwać dalszy ogień; serii nie można przyspieszyć.");
     return false;
   }
-  if (changeType === "finished" && (isSpecialShot(action) || ["weaponHandling", "clearMinorJam"].includes(action?.effectCode))) {
+  if (changeType === "finished" && (isSpecialShot(action) || ["weaponHandling", "clearMinorJam", "grenade"].includes(action?.effectCode))) {
     ui.notifications.warn("Tej czynności nie można skrócić. Możesz ją przerwać bez wykonania.");
     return false;
   }
@@ -318,7 +328,7 @@ async function changeCurrentAction(actor, changeType) {
   const round = Math.max(1, Number(combat.round) || 1);
   const currentTick = calculateSegmentTick(round, segment);
   const canInterruptUnresolvedShotAtEnd = changeType === "interrupted"
-    && ["rangedShot", "clearMinorJam", "weaponHandling"].includes(action?.effectCode)
+    && ["rangedShot", "clearMinorJam", "weaponHandling", "grenade"].includes(action?.effectCode)
     && !action.resolved
     && action.endsAtTick === currentTick;
 
@@ -379,7 +389,7 @@ export async function cancelCurrentSegmentActionDeclaration(actor) {
   const activeParticipant = await requireActiveCombatant(actor);
   if (!activeParticipant) return false;
   const action = getSegmentAction(activeParticipant.combatant);
-  if (action?.burst || action?.buckshot) return false;
+  if (action?.burst || action?.buckshot || action?.grenadeConfiguration) return false;
   await deleteCombatantFlag(activeParticipant.combatant, COMBATANT_ACTION_FLAG);
   return true;
 }
@@ -481,6 +491,10 @@ export async function selectSegmentAction(actor) {
     const { requestWeaponHandling } = await import("./weapon-handling.mjs");
     return requestWeaponHandling(actor, selectedAction.actionCode);
   }
+  if (selectedAction.effectCode === "grenade") {
+    const { requestGrenadeAction } = await import("./grenade-interface.mjs");
+    return requestGrenadeAction(actor, selectedAction.actionCode);
+  }
   if (selectedAction.effectCode === "rangedShot") {
     const readyWeapons = weaponsForShot(actor, selectedAction);
     const usableWeapons = readyWeapons.filter(weapon => !isBurstAction(selectedAction) || supportsBurstMode(weapon, selectedAction.actionCode));
@@ -533,7 +547,7 @@ export async function interruptUnconsciousActions(combat = game.combat) {
     if (!game.user?.isGM && !participant.actor?.isOwner) continue;
     const action = participant.getFlag(SYSTEM_ID, COMBATANT_ACTION_FLAG);
     // Oddane pociski muszą dokończyć zadawanie obrażeń; nie wolno ich anulować.
-    if (!action || action.resolved || action.interrupted || hasPendingRangedDamage(action, participant.actor)) continue;
+    if (!action || action.resolved || action.interrupted || action.grenadeResult || hasPendingRangedDamage(action, participant.actor)) continue;
     await participant.setFlag(SYSTEM_ID, COMBATANT_ACTION_FLAG, { ...action,
       endsAtTick: Math.min(action.endsAtTick, tick), resolved: true, interrupted: true,
       resolution: `Przerwano z powodu nieprzytomności.${action.burst ? ` Oddano ${action.burst.totalFired} strzałów; zachowano ich skutki.` : ""}` });
@@ -559,6 +573,13 @@ async function announceCompletedAction(combat) {
 
   const currentTick = calculateSegmentTick(combat.round, getCombatSegment(combat));
   if (action.endsAtTick !== currentTick) return;
+
+  if (action.effectCode === "grenade" && !action.interrupted && !action.resolved) {
+    const { resolveGrenadeAction } = await import("./grenade-interface.mjs");
+    await resolveGrenadeAction(combatant.actor);
+    action = getSegmentAction(combatant) ?? action;
+    if (!action.resolved) return;
+  }
 
   if (action.effectCode === "weaponHandling" && !action.interrupted && !action.resolved) {
     const { resolveWeaponHandling } = await import("./weapon-handling.mjs");
@@ -688,11 +709,11 @@ function preventAdvanceForWeaponHandling(combat, wholeRound = false) {
   const nextRoundTick = calculateSegmentTick(Number(combat.round) + 1, 1);
   const pending = participants.find(participant => {
     const action = getSegmentAction(participant);
-    return action?.effectCode === "weaponHandling" && !action.resolved && !action.interrupted
+    return ["weaponHandling", "grenade"].includes(action?.effectCode) && !action.resolved && !action.interrupted
       && (wholeRound ? action.endsAtTick < nextRoundTick : action.endsAtTick <= currentTick);
   });
   if (!pending) return false;
-  ui.notifications.warn(`${pending.actor?.name ?? pending.name}: dokończ albo przerwij obsługę broni przed pominięciem segmentu.`);
+  ui.notifications.warn(`${pending.actor?.name ?? pending.name}: dokończ albo przerwij obsługę broni lub granatu przed pominięciem segmentu.`);
   return true;
 }
 

@@ -59,6 +59,9 @@
           {{#if combatStatus.action.canResolveHandling}}
             <button type="button" data-action="resolveWeaponHandling">Dokończ obsługę broni</button>
           {{/if}}
+          {{#if combatStatus.action.canResolveGrenade}}
+            <button type="button" data-action="resolveGrenade">Dokończ czynność granatu</button>
+          {{/if}}
           {{#if combatStatus.action.canConfigureAiming}}
             <button type="button" data-action="configureAiming">Wybierz broń i cel strzału</button>
           {{/if}}
@@ -118,6 +121,32 @@
     </section>
   {{/if}}
 
+  {{#if grenades.stunned}}
+    <section class="ns-panel"><h2>Oszołomienie po wybuchu — +30% do testów</h2>
+      <p>Przeciętny test Budowy na początku tury usuwa oszołomienie. Podniesienie się z ziemi jest osobną czynnością.</p>
+      <button type="button" data-action="recoverGrenadeStun">Test ustąpienia oszołomienia</button>
+      {{#if grenades.isGM}}<button type="button" data-action="clearGrenadeStun">Usuń oszołomienie (MG)</button>{{/if}}
+    </section>
+  {{/if}}
+  {{#if grenades.items.length}}
+    <section class="ns-panel"><h2>Granaty — co dalej?</h2>
+      <button type="button" data-action="createGrenade">Dodaj granat</button>
+      {{#each grenades.items}}
+        <article class="ns-weapon-guide-card"><strong>{{name}} — {{kind}} ({{quantity}} szt.)</strong>
+          {{#if armed}}<p><strong>Odbezpieczony granat!</strong> Moment wybuchu ustala MG, także gdy granat nie został rzucony.</p>{{/if}}
+          <button type="button" data-action="grenadeStep" data-item-id="{{id}}" {{#if disabled}}disabled{{/if}}>{{next}} — {{duration}} seg.</button>
+          {{#if armed}}{{#if isGM}}<button type="button" data-action="grenadeHeldExplosion" data-item-id="{{id}}">Nierzucony granat wybucha (MG)</button>{{/if}}{{/if}}
+        </article>
+      {{/each}}
+    </section>
+  {{/if}}
+  {{#if grenades.explosions.length}}
+    <section class="ns-panel"><h2>Granaty oczekujące na wybuch / obrażenia</h2>
+      <p>Podstawka: wybuch przeważnie po 6 sekundach. Moment wybuchu zatwierdza MG. Przed zatwierdzeniem można rozliczyć uskok i osłony.</p>
+      {{#each grenades.explosions}}<p><strong>{{name}}</strong>
+        {{#if isGM}}<button type="button" data-action="grenadeExplosion" data-explosion-id="{{id}}">Wybuch / dokończ obrażenia (MG)</button>{{else}} — oczekuje na MG{{/if}}</p>{{/each}}
+    </section>
+  {{/if}}
   {{#if quickWeaponGuidance.length}}
     <section class="ns-weapon-guide">
       <h2>Broń — co dalej?</h2>

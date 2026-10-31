@@ -172,7 +172,7 @@ export const attackDefinitions = [
     "sourceCode": "ATTACK_PROJECTILE",
     "name": "Trafienie pociskiem",
     "symbol": "O",
-    "description": "Rzut granatem: do 10m 0%, powyżej 10m utruenienie równe jest odległości w metrach pomnożonej przez 3. Zależnie od Budowy rzucającego, utrudnienie się zmniejsza. Budowa od 12 do 14 = -10%, Budowa do 16 = -20%, Budowa powyżej 16 = -30%. Nie zdany rzut testu granatem oznacza, że cel nie trafiony został bezpośrednio. Do 10 metrów każdy punkt porażki w teście oznacza jeden metr, o jaki rzucający spudłował. Przy odległości do 20m należy pomnożyć to razy 30, do 30m razy 3... itd."
+    "description": "Rzut granatem: do 10 m 0%, powyżej 10 m utrudnienie równe jest całej odległości w metrach pomnożonej przez 3. Zależnie od Budowy rzucającego utrudnienie się zmniejsza: Budowa 12–14: -10%, 15–16: -20%, powyżej 16: -30%. Niezdany test oznacza chybienie. Do 10 metrów każdy punkt porażki oznacza jeden metr odchylenia. Przy odległości do 20 m należy pomnożyć to razy 2, do 30 m razy 3 itd. Kierunek i wpływ przeszkód ustala MG."
   },
   {
     "sourceCode": "ATTACK_BURST",

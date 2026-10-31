@@ -2,6 +2,8 @@ import { NeuroshimaCharacterDataModel } from "./data-models/character.mjs";
 import { NeuroshimaAmmunitionDataModel } from "./data-models/ammunition.mjs";
 import { NeuroshimaBackgroundDataModel } from "./data-models/background.mjs";
 import { NeuroshimaEquipmentDataModel } from "./data-models/equipment.mjs";
+import { NeuroshimaGrenadeDataModel } from "./data-models/grenade.mjs";
+import { NeuroshimaGrenadeSheet } from "./sheets/grenade-sheet.mjs";
 import { NeuroshimaFeatureDataModel } from "./data-models/feature.mjs";
 import { NeuroshimaInjuryDataModel } from "./data-models/injury.mjs";
 import { NeuroshimaMeleeWeaponDataModel } from "./data-models/melee-weapon.mjs";
@@ -66,6 +68,9 @@ Hooks.once("init", () => {
 
   // Łączymy typ Itemu "equipment" z modelem danych zwykłego ekwipunku.
   CONFIG.Item.dataModels.equipment = NeuroshimaEquipmentDataModel;
+  CONFIG.Item.dataModels.grenade = NeuroshimaGrenadeDataModel;
+  foundry.applications.apps.DocumentSheetConfig.registerSheet(foundry.documents.Item, game.system.id,
+    NeuroshimaGrenadeSheet, { types: ["grenade"], makeDefault: true });
 
   // Typ "weapon" otrzymuje osobny model, ponieważ broń przechowuje
   // inne informacje niż zwykły przedmiot, na przykład magazynek i obrażenia.
