@@ -1369,10 +1369,25 @@ export class NeuroshimaCharacterSheet extends HandlebarsApplicationMixin(ActorSh
       return;
     }
 
+    const match = /^DRUG_EFFECTIVENESS:(0|25|50)$/.exec(medicineItem.system.effect ?? "");
+    const chance = match ? Number(match[1]) : null;
+    const roll = chance > 0 ? await new foundry.dice.Roll("1d100").evaluate() : null;
+
     await medicineItem.update({ "system.quantity": medicineItem.system.quantity - 1 });
-    ui.notifications.info(
-      `${medicineItem.name}: zużyto jedną dawkę. Efekt należy rozstrzygnąć zgodnie z opisem.`
-    );
+
+    if (roll) {
+      const outcome = roll.total <= chance ? "skuteczna" : "nieskuteczna";
+      await roll.toMessage({
+        speaker: foundry.documents.ChatMessage.getSpeaker({ actor: this.actor }),
+        flavor: `${foundry.utils.escapeHTML(medicineItem.name)}: pojedyncza dawka ${outcome} (szansa ${chance}%).`
+      });
+    } else if (chance === 0) {
+      ui.notifications.info(`${medicineItem.name}: zużyto jedną dawkę. Lek podany samodzielnie jest nieskuteczny.`);
+    } else {
+      ui.notifications.info(
+        `${medicineItem.name}: zużyto jedną dawkę. Efekt należy rozstrzygnąć zgodnie z opisem.`
+      );
+    }
   }
 
   static async #onDeleteMedicine(event, target) {
