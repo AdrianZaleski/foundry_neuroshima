@@ -1,4 +1,5 @@
 import { magazineError } from "./ammunition-stock.mjs";
+import { isBow, isCrossbow } from "./archery-ammunition.mjs";
 
 // Stan egzemplarza jest niezależny od sprawności (zacięcia) oraz amunicji.
 export function weaponHandlingState(actor, weapon) {
@@ -22,7 +23,7 @@ export function weaponHandlingState(actor, weapon) {
 
 export function usableFirearms(actor) {
   return actor.items.filter(item => item.type === "weapon"
-    && !["LAUNCHER", "PROJECTILE"].includes(item.system.weaponClass)
+    && (isBow(item) || isCrossbow(item) || !["LAUNCHER", "PROJECTILE"].includes(item.system.weaponClass))
     && weaponHandlingState(actor, item).canShoot);
 }
 

@@ -442,7 +442,8 @@ export async function openMeleePlayerPanel(actor) {
     } else action = { action: "selectDice", dice: [0, 1, 2].filter(index => checked(data["die" + index])) };
     const response = await requestMelee({ ...action, combatId: combat.id, hostId: duel.hostId,
       actorId: actor.id, round: state.round, segment: state.segment });
-    (response.ok ? ui.notifications.info : ui.notifications.warn)(response.message);
+    if (response.ok) ui.notifications.info(response.message);
+    else ui.notifications.warn(response.message);
   }
 }
 

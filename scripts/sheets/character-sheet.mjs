@@ -19,7 +19,8 @@ import { treatInjury } from "../health/treatment-interface.mjs";
 import { healOverTime } from "../health/healing-interface.mjs";
 import { prepareConsciousness } from "../health/consciousness.mjs";
 import { resolveConsciousness } from "../health/consciousness-interface.mjs";
-import { purchaseDevelopment, nextDevelopmentSession, toggleDevelopmentSessionLimit } from "../development/interface.mjs";
+import { purchaseDevelopment, purchasePerkDevelopment, nextDevelopmentSession, toggleDevelopmentSessionLimit } from "../development/interface.mjs";
+import { changeReputation } from "../development/supplements.mjs";
 import { isMerchantMind } from "../effects/conditional-features.mjs";
 import { checkFeatureRequirements } from "../effects/background-features.mjs";
 import { getTraitBonusDefinition, describeTraitAutomation, getRequiredGender } from "../effects/trait-bonuses.mjs";
@@ -473,6 +474,8 @@ export class NeuroshimaCharacterSheet extends HandlebarsApplicationMixin(ActorSh
       createFeature: this.#onCreateFeature,
       editFeature: this.#onEditFeature,
       purchaseDevelopment: async function () { await purchaseDevelopment(this.actor); },
+      purchasePerkDevelopment: async function () { await purchasePerkDevelopment(this.actor); },
+      changeReputation: async function () { await changeReputation(this.actor); },
       nextDevelopmentSession: async function () { await nextDevelopmentSession(this.actor); },
       toggleDevelopmentSessionLimit: async function () { await toggleDevelopmentSessionLimit(this.actor); },
       toggleConditionalFeature: this.#onToggleConditionalFeature,

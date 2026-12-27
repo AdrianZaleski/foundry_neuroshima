@@ -30,10 +30,12 @@ Wdrożone 2026-10-16. Źródło: Neuroshima 1.5, strona drukowana 181
   3k20, po ustaleniu z MG, że postać ma czas na spokojne mierzenie.
 - Poza rozpoczętą walką przycisk działa bez Combat Trackera. Nie zapisuje
   segmentów ani puli punktów Umiejętności rundy walki.
-- Na karcie broni zaznacz „Zamontowany celownik optyczny”, jeśli broń ma
-  lunetę. W warunkach strzału pojawi się „Używam celownika optycznego (−40%)”.
-  Odznaczenie usuwa premię. Sama klasa karabinu snajperskiego nie oznacza
-  posiadania lunety; istniejące egzemplarze domyślnie nie mają zaznaczonego pola.
+- W ekwipunku utwórz pojedynczy przedmiot z zaznaczeniem „Celownik
+  optyczny”. Na karcie karabinu albo karabinka użyj „Zamontuj lunetę”,
+  a później „Zdejmij lunetę”, aby znów dało się ją przypisać do innej broni.
+  Podstawka 1.5 (s. 172) ogranicza premię do ognia pojedynczego. Użycie
+  wymaga zaznaczenia opcji w formularzu konkretnego strzału. Starsza
+  luneta wpisana ręcznie nadal działa przy strzale snajperskim.
 - Premia lunety jest osobna od celności broni i pozostałych modyfikatorów;
   usuń jej ewentualny wcześniejszy ręczny odpowiednik, aby nie liczyć jej dwa razy.
 - Bieg strzelca blokuje ten tryb. Dodatkowy test Percepcji na dużą odległość

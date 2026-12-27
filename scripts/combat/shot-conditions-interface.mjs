@@ -1,5 +1,6 @@
 import { SHOT_CONDITION_FIELDS, calculateShotConditions, shotNumericInput, shotPercent } from "./shot-conditions.mjs";
 import { calculateRangeModifier } from "./range.mjs";
+import { archeryAmmunition } from "./archery-ammunition.mjs";
 import { calculateDifficultyIndexFromPercentage, DIFFICULTY_LABELS } from "../rolls/roll-helpers.mjs";
 import { supportsBuckshot, buckshotProfile } from "./buckshot.mjs";
 import { specialShotModifiers } from "./special-shots.mjs";
@@ -47,10 +48,17 @@ export function evaluateShotConfiguration(input, context) {
   const rangeModifier = includeRange && rangeResult?.inRange ? rangeResult.modifierPercent : 0;
   const customModifier = shotNumericInput(input.customModifier ?? 0, "Pozostałe modyfikatory");
   const accuracyModifier = Number(context.weapon.system.accuracyModifier) || 0;
+  const ammunition = archeryAmmunition(context.weapon);
+  const requiredBuild = Number(context.weapon.system.requiredStrength) || 0;
+  const buildPenalty = context.actionCode === "shot" && !context.burst && Number.isFinite(context.build)
+    ? 10 * Math.max(0, requiredBuild - context.build)
+    : 0;
   const breakdown = [
     { label: "Rany strzelca", percent: woundPenalty }, { label: "Pancerz strzelca", percent: armorPenalty },
     { label: "Aktywne efekty", percent: effectModifier }, { label: includeRange ? "Zasięg" : "Zasięg — pominięty", percent: rangeModifier },
     ...conditions.modifiers, ...special.modifiers, { label: "Pozostałe modyfikatory", percent: customModifier }, { label: "Celność broni", percent: accuracyModifier },
+    ...(ammunition.accuracyPenalty ? [{ label: "Celność amunicji", percent: ammunition.accuracyPenalty }] : []),
+    ...(buildPenalty ? [{ label: `Wymagana Budowa (${context.build}/${requiredBuild})`, percent: buildPenalty }] : []),
     { label: "Ogień automatyczny — broń", percent: context.modeModifier ?? 0 }
   ];
   const totalDifficultyPercentage = breakdown.reduce((sum, entry) => sum + entry.percent, 0);
@@ -69,7 +77,7 @@ export function describeShotRange({ includeRange, distanceMeters, rangeResult })
   const percent = rangeResult.modifierPercent;
   const effect = percent > 0 ? `utrudnienie ${shotPercent(percent)}`
     : percent < 0 ? `ułatwienie ${shotPercent(percent)}` : "bez utrudnienia ani ułatwienia (0%)";
-  return `${distance}${effect}. ${rangeResult.rangeLabel}; przedział do ${rangeResult.bandMaximum} m.`;
+  return `${distance}${effect}. ${rangeResult.rangeLabel}; ${rangeResult.bandMaximum ? `przedział do ${rangeResult.bandMaximum} m` : `maks. ${rangeResult.maximumDistance} m`}.`;
 }
 
 export function bindShotConfiguration(root, getContext) {

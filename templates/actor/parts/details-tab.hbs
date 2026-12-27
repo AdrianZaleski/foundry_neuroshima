@@ -100,6 +100,13 @@
     <p>{{#if system.development.ignoreSessionLimit}}Limit podniesień po sesji wyłączony decyzją MG.{{else}}Limit: jedno podniesienie danej wartości po sesji.{{/if}}</p>
     {{#if canManageDevelopmentSession}}<button type="button" data-action="toggleDevelopmentSessionLimit">{{#if system.development.ignoreSessionLimit}}Przywróć limit podniesień (MG){{else}}Wyłącz limit podniesień (MG){{/if}}</button>{{/if}}
     <button type="button" data-action="purchaseDevelopment">Kup rozwój za PD</button>
+    <button type="button" data-action="purchasePerkDevelopment">Kup sztuczkę — 200 PD</button>
+    <button type="button" data-action="changeReputation">Reputacja — zakup PR{{#if canManageDevelopmentSession}} / przyznanie (MG){{/if}}</button>
+    <p>Po sesji: jedna kupiona sztuczka oraz łącznie do 5 PR z zakupów i nagród MG. Wyłączenie limitu podniesień dotyczy tylko Umiejętności i Współczynników.</p>
+    <div class="ns-table-scroll"><table>
+      <thead><tr><th>Miejsce Reputacji</th><th>PR</th></tr></thead>
+      <tbody>{{#each system.development.reputation}}<tr><td>{{this.place}}</td><td>{{this.points}}</td></tr>{{else}}<tr><td colspan="2">Brak wpisanych punktów Reputacji. Notatki poniżej pozostają osobno.</td></tr>{{/each}}</tbody>
+    </table></div>
     {{#if canManageDevelopmentSession}}<button type="button" data-action="nextDevelopmentSession">Kolejna sesja rozwoju (MG)</button>{{/if}}
     <details data-sync="development-history"><summary>Historia rozwoju</summary>
       <div class="ns-table-scroll"><table><thead><tr><th>Sesja</th><th>Rozwój</th><th>Poziom</th><th>Koszt PD</th><th>PD po zakupie</th></tr></thead>

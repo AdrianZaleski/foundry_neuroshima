@@ -34,8 +34,10 @@
   przeżycia postaci. Kumulacja obrażeń, inne rany krytyczne i śmierć nadal
   wymagają rozstrzygnięcia przez MG.
 - Nie kasujemy rany przy karze 0%; opis i wartość obrażeń pozostają zachowane.
-- Nie ma jeszcze gojenia dzień po dniu, leczenia chorób, radiacji i działania
-  chemicznych środków leczniczych. To kolejne zakresy.
+- Gojenie rozlicza liczbę dni uzgodnioną przy stole. Karta pozwala wybrać
+  odpoczynek, brak odpoczynku lub zaniedbanie i zapisuje osobną historię
+  gojenia. Leczenie chorób, radiacja i mechaniczne działanie chemicznych
+  środków leczniczych pozostają osobnymi zakresami.
 - Zdolności zmieniające zasady leczenia (np. Gwarancja bezpieczeństwa) nie
   zostały tu podłączone; wymagają odrębnej obsługi zgodnie z odłożonym planem cech.
 - Blokada równoległego zabiegu działa na jednym kliencie; nie jest blokadą
@@ -45,9 +47,11 @@
 
 Osiem testów automatycznych obejmuje pełny przebieg testu i zapisu, limity
 redukcji, porażki, stabilizację pojedynczej rany, anulowanie i zmianę rany
-w trakcie rzutu. Test manualny w Foundry pozostaje do potwierdzenia.
+w trakcie rzutu.
 
-Próba: rana z karą 30%, udana pierwsza pomoc → 25%, następnie udane leczenie
-→ 15%. Dalsze opatrzenie tej rany nie może przekroczyć wykorzystanego limitu.
-Na osobnej ranie porażka powinna dodać 5 punktów kary oraz utrudnić następną
-próbę tej metody o poziom. Historia jest w zakładce Zdrowie.
+Próba w Foundry przez Chrome jako MG, w świecie „Neuroshima Dev”, potwierdziła
+pełny przebieg leczenia jednej ciężkiej rany tułowia. Pierwsza pomoc obniżyła
+karę z 30% do 25%, Leczenie ran do 15%, a dzień odpoczynku do 10%. Anulowanie
+drugiego podglądu odpoczynku zachowało 10%. Rzut Sprytu uwzględnił 10% za rany
+i zapisał tę wartość na czacie. Po odświeżeniu zakładka Zdrowie zachowała
+karę 10%, dwa wpisy historii zabiegów i jeden wpis historii gojenia.

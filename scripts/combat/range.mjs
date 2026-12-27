@@ -1,3 +1,5 @@
+import { archeryAmmunition, isBow, isCrossbow } from "./archery-ammunition.mjs";
+
 const RANGE_TABLES = {
   pistol: {
     label: "P — pistolety",
@@ -42,6 +44,7 @@ export function getRangeTableForWeaponClass(weaponClass) {
 }
 
 function getRangeTableForWeapon(weapon) {
+  if (isCrossbow(weapon)) return { rangeGroup: "pistol", ...RANGE_TABLES.pistol, label: "P — lekka kusza" };
   const weaponClass = String(weapon?.system?.weaponClass ?? "");
   const normalizedName = String(weapon?.name ?? "").toLocaleLowerCase("pl");
 
@@ -59,6 +62,13 @@ function getRangeTableForWeapon(weapon) {
 
 export function calculateRangeModifier(weapon, distanceMeters) {
   const numericDistance = Number(distanceMeters);
+  if (isBow(weapon) && Number.isFinite(numericDistance) && numericDistance >= 0) {
+    const baseRange = Number(weapon.system.range) || 0;
+    const maximumDistance = baseRange > 0 ? baseRange + archeryAmmunition(weapon).rangeBonus : 0;
+    return { supported: maximumDistance > 0, inRange: maximumDistance > 0 && numericDistance <= maximumDistance,
+      distanceMeters: numericDistance, maximumDistance, rangeLabel: "Łuk — 2% za metr",
+      modifierPercent: Math.round(numericDistance * 2) };
+  }
   const table = getRangeTableForWeapon(weapon);
   if (!table || !Number.isFinite(numericDistance) || numericDistance < 0) {
     return { supported: false, inRange: false, distanceMeters: numericDistance };
@@ -66,7 +76,7 @@ export function calculateRangeModifier(weapon, distanceMeters) {
 
   const tableMaximum = table.bands.at(-1)[0];
   const weaponMaximum = Number(weapon.system.range) > 0
-    ? Number(weapon.system.range)
+    ? Number(weapon.system.range) + archeryAmmunition(weapon).rangeBonus
     : tableMaximum;
   const maximumDistance = Math.min(tableMaximum, weaponMaximum);
   const matchingBand = table.bands.find(([maximum]) => (

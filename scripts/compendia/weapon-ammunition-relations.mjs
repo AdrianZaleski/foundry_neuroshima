@@ -58,6 +58,7 @@ export async function prepareRelationsForWeapon(weapon) {
     await ammunitionCompendium.getIndex({
       fields: [
         "system.ammunitionSymbol",
+        "system.sourceCode",
         "system.unitPrice",
         "system.availability",
         "system.effectCode"
@@ -73,7 +74,7 @@ export async function prepareRelationsForWeapon(weapon) {
           `dostępność ${entry.system?.availability ?? 0}%`,
           entry.system?.effectCode ? `efekt ${entry.system.effectCode}` : ""
         ].filter(Boolean).join(", ");
-        return prepareCatalogRelation(ammunitionCompendium, entry, details);
+        return { ...prepareCatalogRelation(ammunitionCompendium, entry, details), sourceCode: entry.system?.sourceCode };
       })
       .sort(compareByPolishName);
   }
@@ -89,6 +90,7 @@ export async function prepareRelationsForWeapon(weapon) {
         id: item.id,
         name: item.name,
         source: "actor",
+        sourceCode: item.system.sourceCode,
         details: `${item.system.quantity ?? 0} szt., wartość ${item.system.totalPrice ?? 0}`
       }))
       .sort(compareByPolishName)

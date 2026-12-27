@@ -5,9 +5,10 @@ import {
 
 export class NeuroshimaEquipmentDataModel extends foundry.abstract.TypeDataModel {
   static defineSchema() {
-    const { NumberField, StringField } = foundry.data.fields;
+    const { BooleanField, NumberField, StringField } = foundry.data.fields;
 
     return {
+      opticalSight: new BooleanField({ initial: false }),
       // Liczba sztuk, masa jednej sztuki, cena i opis są zapisywane w bazie świata.
       quantity: new NumberField({
         required: true,

@@ -136,6 +136,7 @@ export function prepareActorCombatStatus(actor, combat = game.combat) {
         && consumesCurrentSegment
         && action.endsAtTick > currentTick
         && action.effectCode !== "melee"
+        && action.actionCode !== "bowShot"
         && action.effectCode !== "weaponHandling"
         && action.effectCode !== "clearMinorJam",
       canInterrupt: isActiveTurn
@@ -320,7 +321,7 @@ async function changeCurrentAction(actor, changeType) {
     ui.notifications.warn("Dokończ obrażenia oddanych pocisków. Możesz potem przerwać dalszy ogień; serii nie można przyspieszyć.");
     return false;
   }
-  if (changeType === "finished" && (isSpecialShot(action) || ["weaponHandling", "clearMinorJam", "grenade"].includes(action?.effectCode))) {
+  if (changeType === "finished" && (action?.actionCode === "bowShot" || isSpecialShot(action) || ["weaponHandling", "clearMinorJam", "grenade"].includes(action?.effectCode))) {
     ui.notifications.warn("Tej czynności nie można skrócić. Możesz ją przerwać bez wykonania.");
     return false;
   }

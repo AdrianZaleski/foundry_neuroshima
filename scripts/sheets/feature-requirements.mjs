@@ -10,10 +10,14 @@ export function getFeatureRequirementValues(actor) {
   ]);
 }
 
-export async function confirmPerkAddition(actor, item) {
+export async function confirmPerkAddition(actor, item, { purchase = false } = {}) {
   if (!["perk", "trait"].includes(item.type)) return true;
   const status = checkFeatureRequirements(actor, item.system?.requirements, getFeatureRequirementValues(actor), item);
   const needsOverride = status.checks.some(check => check.met !== true);
+  if (purchase && needsOverride && !game.user.isGM) {
+    ui.notifications.warn("Zakup wymaga spełnienia wymagań sztuczki. Poproś MG o sprawdzenie wymagań lub zgodę na wyjątek.");
+    return false;
+  }
   const sections = [
     [false, "Brakujące wymagania"],
     [null, "Wymagania do sprawdzenia z MG"],

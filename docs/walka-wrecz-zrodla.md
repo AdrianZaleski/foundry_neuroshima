@@ -556,4 +556,8 @@ automatycznego przypisywania zachowania na podstawie typu aktora lub cechy.
 - Wydanie punktów, zmiana roli na Berserkera i rozstrzygnięcie wymiany kasują
   wcześniejsze wybory, aby nie zastosować decyzji podjętej dla starego stanu.
 
-Pierwszy test ręczny wymaga dwóch klientów: MG oraz właściciela jednej z postaci.
+Próba w Foundry w dwóch sesjach Chrome, jako MG i właściciel jednej postaci,
+potwierdziła widok kości, wybór własnej kości, wydatek punktów, odczyt decyzji
+przez MG i rozstrzygnięcie wymiany. Po przejściu do segmentu 2 zużyta kość
+była niedostępna. W czasie próby poprawiono wyświetlanie potwierdzenia po
+zapisie decyzji, które wcześniej przerywało działanie panelu gracza.

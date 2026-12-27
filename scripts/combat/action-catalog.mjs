@@ -91,7 +91,9 @@ export const COMBAT_ACTIONS = {
   bowShot: {
     name: "Strzał z łuku",
     duration: 2,
-    requiresTest: true
+    requiresTest: true,
+    effectCode: "rangedShot",
+    aimingBonusDice: 0
   },
   throwKnife: {
     name: "Rzut nożem",

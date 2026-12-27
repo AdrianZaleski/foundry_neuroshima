@@ -1,6 +1,7 @@
 import { preventDuplicateFeature } from "../effects/feature-duplicates.mjs";
 import { confirmPerkAddition } from "./feature-requirements.mjs";
 import { ammunitionNamesBySymbol } from "../catalogs/ammunition-compatibility.mjs";
+import { buyPerk } from "../development/supplements.mjs";
 
 const names = {
   grenade: "Nowy granat",
@@ -62,6 +63,7 @@ export function createAdditionSheetClass(BaseSheet) {
     async _prepareContext(options) {
       const context = await super._prepareContext(options);
       context.additionSource = this.additionSource;
+      context.developmentPurchase = this.developmentPurchase;
       context.lockedAmmunitionSymbol = this.requiredAmmunitionSymbol;
       context.lockedAmmunitionLabel = ammunitionNamesBySymbol[this.requiredAmmunitionSymbol] ?? this.requiredAmmunitionSymbol;
       return context;
@@ -95,9 +97,12 @@ export function createAdditionSheetClass(BaseSheet) {
         }
         const actor = this.item.parent;
         if (preventDuplicateFeature(actor, data)) return;
-        if (!(await confirmPerkAddition(actor, data))) return;
+        if (!(await confirmPerkAddition(actor, data, { purchase: this.developmentPurchase }))) return;
         if (!actor.isOwner || this.additionClosed) return;
-        const [created] = await actor.createEmbeddedDocuments("Item", [data]);
+        const created = this.developmentPurchase
+          ? await buyPerk(actor, data)
+          : (await actor.createEmbeddedDocuments("Item", [data]))[0];
+        if (this.developmentPurchase && !created) return;
         if (!created) throw new Error("Pozycja nie została zapisana.");
         this.additionComplete = true;
         await this.close();
@@ -117,7 +122,7 @@ export function createAdditionSheetClass(BaseSheet) {
   };
 }
 
-export async function openItemAddition(actor, type, { system = {}, ammunitionWeapon = null } = {}) {
+export async function openItemAddition(actor, type, { system = {}, ammunitionWeapon = null, developmentPurchase = false } = {}) {
   if (!actor.isOwner || !Object.hasOwn(names, type)) return null;
   const ammunitionSymbol = ammunitionWeapon ? String(ammunitionWeapon.system.ammunitionCode ?? "").trim() : null;
   if (ammunitionWeapon && (type !== "ammunition" || !ammunitionSymbol)) {
@@ -141,17 +146,59 @@ export async function openItemAddition(actor, type, { system = {}, ammunitionWea
     const answer = await foundry.applications.api.DialogV2.input({
       window: { title: `Dodawanie — ${names[type]}`, minimizable: true },
       position: { width: 560 },
+      render: (event, dialog) => {
+        const search = dialog.element.querySelector("[data-catalog-search]");
+        const select = dialog.element.querySelector('select[name="choice"]');
+        const status = dialog.element.querySelector("[data-catalog-results]");
+        const own = select.options[0].cloneNode(true);
+        const originalGroups = Array.from(select.querySelectorAll("optgroup"), group => group.cloneNode(true));
+        const polishLetters = { a: "[aą]", c: "[cć]", e: "[eę]", l: "[lł]", n: "[nń]", o: "[oó]", s: "[sś]", z: "[zźż]" };
+        search.addEventListener("input", () => {
+          const previous = select.value;
+          const query = search.value.trim().normalize("NFC").toLocaleLowerCase("pl");
+          // Znak wpisany z ogonkiem jest dokładny. Wariant uproszczony
+          // pozwala znaleźć polską nazwę również bez polskiej klawiatury.
+          const pattern = Array.from(query, letter => polishLetters[letter]
+            ?? letter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("");
+          const matches = new RegExp(pattern, "iu");
+          let count = 0;
+          const matchingGroups = originalGroups.flatMap(original => {
+            const group = original.cloneNode(false);
+            for (const option of original.children) {
+              if (!matches.test(option.textContent.normalize("NFC"))) continue;
+              group.append(option.cloneNode(true));
+              count++;
+            }
+            return group.children.length ? [group] : [];
+          });
+          select.replaceChildren(own.cloneNode(true), ...matchingGroups);
+          if (query && count) {
+            select.value = previous !== "custom" && Array.from(select.options).some(option => option.value === previous)
+              ? previous : matchingGroups[0].firstElementChild.value;
+          } else if (query) select.selectedIndex = -1;
+          else if (previous) select.value = previous;
+          status.textContent = count ? `Wyniki w kompendiach: ${count}` : "Brak pasujących wpisów w kompendiach.";
+        });
+        search.addEventListener("keydown", event => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            select.focus();
+          }
+        });
+      },
       content: `<p>${ammunitionWeapon
         ? `Amunicja do broni ${escape(ammunitionWeapon.name)}: ${escape(ammunitionNamesBySymbol[ammunitionSymbol] ?? ammunitionSymbol)}. Wybierz pasujący wariant albo utwórz własny w tym kalibrze.`
         : "Wybierz pozycję z kompendium albo utwórz własną."}</p>
-        <div class="form-group"><label for="ns-addition-choice">Pozycja</label>
-        <select id="ns-addition-choice" name="choice"><option value="custom">＋ Własna pozycja</option>${groups}</select></div>
+        <label>Szukaj po nazwie<input type="search" data-catalog-search autocomplete="off" placeholder="Wpisz nazwę lub jej fragment"></label>
+        <p data-catalog-results aria-live="polite"></p>
+        <div class="form-group"><label for="ns-addition-choice">Wybierz z listy wyników</label>
+        <select id="ns-addition-choice" name="choice" required><option value="custom">＋ Własna pozycja</option>${groups}</select></div>
         <p>W następnym oknie zobaczysz opis i statystyki oraz dostosujesz parametry. Zapis nastąpi dopiero po kliknięciu „Dodaj do postaci”.</p>`,
       ok: { label: "Dalej — podgląd i parametry", icon: "fa-solid fa-arrow-right" },
       modal: false,
       rejectClose: false
     });
-    if (!answer) return null;
+    if (answer?.choice == null || answer.choice === "") return null;
     if (answer.choice !== "custom") {
       const choice = choices[Number(answer.choice)];
       if (!choice) return null;
@@ -175,6 +222,7 @@ export async function openItemAddition(actor, type, { system = {}, ammunitionWea
   const Sheet = createAdditionSheetClass(draft.sheet.constructor);
   const sheet = new Sheet({ document: draft });
   sheet.additionSource = sourceLabel;
+  sheet.developmentPurchase = developmentPurchase;
   sheet.ammunitionWeapon = ammunitionWeapon;
   sheet.requiredAmmunitionSymbol = ammunitionSymbol;
   // Existing sheet actions (e.g. disease modifiers) also write only locally.

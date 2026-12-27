@@ -6,6 +6,14 @@
     </label>
   </header>
 
+  <section class="ns-loaded-ammunition">
+    <h3>Stan broni do strzału</h3>
+    <p><strong>Załadowana amunicja:</strong> {{loadedAmmunition.name}}</p>
+    <p><strong>Maksymalny zasięg:</strong> {{#if loadedAmmunition.range}}{{loadedAmmunition.range}} m{{else}}nieustalony{{/if}}{{#if loadedAmmunition.extraRange}} (+{{loadedAmmunition.extraRange}} m z amunicji){{/if}}</p>
+    <p><strong>Modyfikator celności:</strong> {{loadedAmmunition.accuracy}}{{#if loadedAmmunition.extraAccuracy}} ({{loadedAmmunition.extraAccuracy}} z amunicji){{/if}}</p>
+    <p><strong>Punkty Przebicia:</strong> {{loadedAmmunition.penetration}}{{#if loadedAmmunition.extraPenetration}} (+{{loadedAmmunition.extraPenetration}} z amunicji){{/if}}</p>
+  </section>
+
   <h2>Broń</h2>
 
   <label>
@@ -91,7 +99,6 @@
     <button type="button" data-action="reloadWeapon">Przeładuj z zapasu</button>
   {{/if}}
 
-  <p><strong>Załadowany wariant:</strong> {{system.loadedAmmunitionSourceCode}}</p>
   <p><strong>Masa amunicji w magazynku:</strong> {{system.loadedAmmunitionWeight}} kg</p>
 
   <h3>Parametry strzału</h3>
@@ -110,8 +117,22 @@
   </label>
   <p><strong>Ostatni rzut na zacięcie:</strong> {{system.jamSeverityRoll}}</p>
 
-  <label><input type="checkbox" name="system.hasOpticalSight" {{checked system.hasOpticalSight}}> Zamontowany celownik optyczny</label>
-  <p>Przy strzale snajperskim użycie lunety daje −40%. Nie wpisuj tej premii ponownie w celności broni ani w dodatkowych modyfikatorach.</p>
+  {{#if supportsOpticalSight}}
+    <section class="ns-optical-sight">
+      <h3>Celownik optyczny</h3>
+      {{#if system.opticalSightId}}
+        <p>{{#if mountedOpticalSightName}}Zamontowany: {{mountedOpticalSightName}}{{else}}Zamontowany celownik jest niedostępny w ekwipunku.{{/if}}</p>
+        {{#if canManageOpticalSight}}<button type="button" data-action="unmountOpticalSight">Zdejmij lunetę</button>{{/if}}
+      {{else}}
+        <p>Brak zamontowanego celownika z ekwipunku.</p>
+        {{#if canManageOpticalSight}}<button type="button" data-action="mountOpticalSight">Zamontuj lunetę</button>{{/if}}
+        <label><input type="checkbox" name="system.hasOpticalSight" {{checked system.hasOpticalSight}}> Luneta wpisana ręcznie (strzał snajperski)</label>
+      {{/if}}
+      <p>Użycie zamontowanego celownika przy ogniu pojedynczym daje −40%. Premię rozlicza formularz strzału.</p>
+    </section>
+  {{else if system.opticalSightId}}
+    {{#if canManageOpticalSight}}<button type="button" data-action="unmountOpticalSight">Zdejmij lunetę</button>{{/if}}
+  {{/if}}
 
   <label>
     Modyfikator celności w procentach

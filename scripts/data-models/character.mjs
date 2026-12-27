@@ -87,6 +87,10 @@ export class NeuroshimaCharacterDataModel extends foundry.abstract.TypeDataModel
       }),
 
       development: new SchemaField({
+        reputation: new ArrayField(new SchemaField({
+          place: new StringField({ required: true, blank: false }),
+          points: new NumberField({ initial: 0, min: 0, integer: true })
+        }), { initial: [] }),
         ignoreSessionLimit: new BooleanField({ initial: false }),
         session: new NumberField({ initial: 1, min: 1, integer: true }),
         history: new ArrayField(new SchemaField({

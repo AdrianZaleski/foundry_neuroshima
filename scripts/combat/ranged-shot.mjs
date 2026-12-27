@@ -36,6 +36,8 @@ import {
   measureTokenDistanceMeters
 } from "./range.mjs";
 import { usableFirearms } from "./weapon-handling-state.mjs";
+import { archeryAmmunition, isBow, isCrossbow, projectileArmorPenetration } from "./archery-ammunition.mjs";
+import { opticalSightForShot } from "./optical-sight.mjs";
 import { declareSegmentAction, prepareActorCombatStatus, cancelCurrentSegmentActionDeclaration } from "./segments.mjs";
 import { COMBAT_ACTIONS } from "./action-catalog.mjs";
 import { shotConditionsHtml, evaluateShotConfiguration, bindShotConfiguration } from "./shot-conditions-interface.mjs";
@@ -78,6 +80,8 @@ function getActorCombatant(actor) {
 }
 
 function getDefaultRangedSkillKey(weapon) {
+  if (isBow(weapon)) return "luk";
+  if (isCrossbow(weapon)) return "kusza";
   const weaponClass = weapon?.system?.weaponClass;
   if (["PISTOL", "REVOLVER"].includes(weaponClass)) return "pistolety";
   if (["MPISTOL", "MACHINEGUN"].includes(weaponClass)) return "bronMaszynowa";
@@ -203,7 +207,7 @@ export function calculateRangedShotResult({
   difficultyPercentage,
   skillLevel,
   spentSkillPointsByDie,
-  reliabilityThreshold
+  reliabilityThreshold, canJam = true
 }) {
   const difficultyAfterPercentage = calculateDifficultyIndexFromPercentage(
     difficultyPercentage
@@ -247,7 +251,7 @@ export function calculateRangedShotResult({
     pointsDifference,
     successThreshold,
     finalDifficultyIndex,
-    requiresJamRoll: naturalResults.some(
+    requiresJamRoll: canJam && naturalResults.some(
       // Pechowa 20-tka (podręcznik, s. 183) zacina także broń z progiem 20.
       (naturalResult) => naturalResult === 20 || naturalResult > reliabilityThreshold
     )
@@ -273,6 +277,14 @@ export async function selectShotConfiguration(actor, target, shotPreparation, so
   if (!allowCombatAction(actor, { reaction: shotPreparation?.reactionId === reactionFor(actor)?.id && reactionShotReady(actor) })) return null;
   const weapon = actor.items.get(String(shotPreparation?.weaponId ?? ""));
   const actionCode = shotPreparation?.actionCode;
+  const bow = isBow(weapon);
+  const crossbow = isCrossbow(weapon);
+  const ammunition = archeryAmmunition(weapon);
+  const sight = opticalSightForShot(weapon, actionCode, burst);
+  if (weapon && bow !== (actionCode === "bowShot")) {
+    ui.notifications.warn("Wybierz akcję strzału odpowiednią do tej broni.");
+    return null;
+  }
   if (!weapon || !getUsableFirearms(actor).includes(weapon)) {
     ui.notifications.warn("Broń nie jest gotowa do strzału. Sprawdź panel „Broń — co dalej?” na karcie.");
     return null;
@@ -283,8 +295,10 @@ export async function selectShotConfiguration(actor, target, shotPreparation, so
   const globalTestModifierSources = collectTestModifierSources(actor);
   const globalTestModifierPercent = sumModifierSources(globalTestModifierSources);
   const getPreviewContext = skillKey => {
-    if (!Object.hasOwn(RANGED_SKILLS, skillKey) || (burst && skillKey !== "bronMaszynowa")) throw new Error("Wybierz Umiejętność strzelania (serie: Broń maszynowa).");
+    if (!Object.hasOwn(RANGED_SKILLS, skillKey) || (burst && skillKey !== "bronMaszynowa")
+      || (bow && skillKey !== "luk") || (crossbow && skillKey !== "kusza")) throw new Error("Wybierz Umiejętność odpowiednią do strzału.");
     return { weapon, woundPenalty, armorPenalty, burst, actionCode, modeModifier: burst ? burstWeaponPenalty(weapon) : 0,
+      build: calculateAttributeValue(actor, "budowa"),
       skillLevel: Math.max(0, calculateSkillValue(actor, skillKey)),
       testModifierPercent: sumModifierSources(collectTestModifierSources(actor, { attributeKey: "zrecznosc", skillKey })) };
   };
@@ -310,20 +324,22 @@ export async function selectShotConfiguration(actor, target, shotPreparation, so
     content: `
       <p>
         Broń: <strong>${foundry.utils.escapeHTML(weapon.name)}</strong><br>
+        ${ammunition.name ? `Amunicja: <strong>${ammunition.name}</strong><br>` : ""}
         Cel: <strong>${foundry.utils.escapeHTML(target.name)}</strong>
       </p>
       <p class="ns-shot-hint">Dwuklik paska tytułu zwija lub rozwija okno. Ustawienia i podgląd obszaru zostają zachowane.</p>
       ${actionCode === "hipShot" ? '<p><strong>Strzał z biodra: +60%, 1k20.</strong> Strzał w ramach dobycia broni, bez celowania.</p>' : ""}
       ${actionCode === "sniperShot" ? `<fieldset><legend>Strzał snajperski</legend>
         <p>Spokojne mierzenie, strzał 3k20. W walce: 3 segmenty mierzenia i kolejny na strzał. Poza walką czas ustalasz z MG.</p>
-        <label><input type="checkbox" name="useOpticalSight" ${weapon.system.hasOpticalSight ? "checked" : "disabled"}> Używam celownika optycznego (−40%)</label>
-        <p>${weapon.system.hasOpticalSight ? "Premia lunety doliczana jest osobno. Nie powtarzaj jej w dodatkowych modyfikatorach ani celności broni." : "Brak lunety na karcie broni. Sam typ karabinu snajperskiego nie daje premii −40%."}</p>
         <p>Przy bardzo dużej odległości MG może zażądać testu Percepcji, a pod presją nacierającego przeciwnika — Charakteru. Rozstrzygnij wymagane testy z karty przed strzałem; możesz zwinąć to okno.</p>
       </fieldset>` : ""}
+      ${sight || actionCode === "sniperShot" ? `<label><input type="checkbox" name="useOpticalSight"
+        ${!sight ? "disabled" : sight.id === null ? "checked" : ""}> Używam celownika optycznego (−40%)</label>
+        ${sight ? `<p>Celownik: ${foundry.utils.escapeHTML(sight.name)}</p>` : ""}` : ""}
       <div class="form-group">
         <label for="neuroshima-shot-skill">Umiejętność</label>
         <select id="neuroshima-shot-skill" name="skillKey">
-          ${burst ? '<option value="bronMaszynowa">Broń maszynowa — seria / ogień ciągły</option>' : prepareSkillOptions(actor, getDefaultRangedSkillKey(weapon))}
+          ${bow ? '<option value="luk">Łuk</option>' : crossbow ? '<option value="kusza">Kusza</option>' : burst ? '<option value="bronMaszynowa">Broń maszynowa — seria / ogień ciągły</option>' : prepareSkillOptions(actor, getDefaultRangedSkillKey(weapon))}
         </select>
       </div>
       ${fireControlAvailable ? `<div class="form-group"><label><input type="checkbox" name="fireControlEnabled"> Korygowanie i przenoszenie ognia</label><small>Reguła dodatkowa: po rzucie zaplanujesz pociski i cele każdego segmentu. Korekta 1 PP kosztuje 3 pociski.</small></div>` : ""}
@@ -379,6 +395,10 @@ export async function selectShotConfiguration(actor, target, shotPreparation, so
   }); } finally { areaController?.destroy(); }
 
   if (!formData) return null;
+  if (checkboxIsSelected(formData.useOpticalSight) && (!sight || opticalSightForShot(weapon, actionCode, burst)?.id !== sight.id)) {
+    ui.notifications.warn("Celownik zmienił się. Otwórz warunki strzału ponownie.");
+    return null;
+  }
 
   const skillKey = String(formData.skillKey);
   let evaluated;
@@ -395,6 +415,7 @@ export async function selectShotConfiguration(actor, target, shotPreparation, so
   return {
     ...evaluated,
     weapon,
+    opticalSight: checkboxIsSelected(formData.useOpticalSight) ? sight : null,
     skillKey,
     inputs: { ...formData },
     buckshotArea: evaluated.ammunitionKind === "buckshot" ? areaController?.snapshot() ?? null : null,
@@ -613,7 +634,8 @@ async function publishDamageResolution(
   });
 }
 
-export async function resolveHitConsequences(shooter, target, weapon, shotResult, calledLocation = null) {
+export async function resolveHitConsequences(shooter, target, weapon, shotResult, calledLocation = null,
+  armorPenetration = projectileArmorPenetration(weapon)) {
   // Przy zadeklarowanej lokacji wybór kości niczego już nie zmienia.
   const hitDie = calledLocation
     ? shotResult.evaluatedDice.filter(die => die.succeeded).sort((a, b) => b.pointsDifference - a.pointsDifference)[0]
@@ -630,7 +652,7 @@ export async function resolveHitConsequences(shooter, target, weapon, shotResult
     naturalResult: hitDie.naturalResult,
     hitLocation: calledLocation,
     armorReduction,
-    armorPenetration: weapon.system.armorPenetration
+    armorPenetration
   });
   if (!damageResult) {
     ui.notifications.error("Nie można rozpatrzyć obrażeń: broń ma nieprawidłowy kod obrażeń.");
@@ -686,6 +708,7 @@ export async function startWeaponShot(actor, weaponId, requestedMode = "") {
   pendingDeclarations.add(key);
   try {
     const weapon = actor.items.get(weaponId);
+    const bow = isBow(weapon);
     const outsideCombat = !game.combat?.started && requestedMode === "sniperShot";
     const hip = requestedMode === "hipShot";
     if (!actor.isOwner || (!outsideCombat && !prepareActorCombatStatus(actor).canDeclareAction)
@@ -701,15 +724,15 @@ export async function startWeaponShot(actor, weaponId, requestedMode = "") {
       classes: ["neuroshima-weapon-handling-dialog"], window: { title: `Strzel: ${weapon.name}`, minimizable: true },
       content: `<p><strong>${foundry.utils.escapeHTML(weapon.name)}</strong> — ${weapon.system.currentAmmunition} nabojów.</p>
         <label>Cel<select name="targetTokenId">${prepareTargetOptions(targets, selected?.id)}</select></label>
-        <label>Sposób strzału<select name="shotType">${hip ? '<option value="hipShot">Dobądź i strzel z biodra — 2 segmenty, +60%, 1k20</option>' : `${outsideCombat ? "" : `<option value="shot">Zwykły — 1 segment</option><option value="aimingOne">Celowany — 2 segmenty, +1k20</option><option value="aimingTwo">Długo celowany — 3 segmenty, +2k20</option>${Object.entries(BURST_MODES).filter(([code]) => supportsBurstMode(weapon, code)).map(([code, mode]) => `<option value="${code}">${mode.name} — ${mode.duration} seg., ${burstSegmentPlan(code, weapon.system.fireRate, weapon.system.currentAmmunition).reduce((a,b)=>a+b,0)} nabojów</option>`).join("")}`}${supportsSniperShot(weapon) ? `<option value="sniperShot" ${requestedMode === "sniperShot" ? "selected" : ""}>Snajperski — ${outsideCombat ? "spokojne mierzenie" : "3 segmenty mierzenia + strzał"}, 3k20</option>` : ""}`}</select></label>
-        ${hip ? `<label>Dobycie do dłoni<select name="grip"><option value="right" ${hipShotGrip(actor) === "right" ? "selected" : ""}>Prawa</option><option value="left" ${hipShotGrip(actor) === "left" ? "selected" : ""}>Lewa</option></select></label><p>Dłoń musi być wolna. Broń zostanie dobyta po 2 segmentach, wtedy rozstrzygniesz strzał z karą +60%.</p>` : outsideCombat ? '<p>Strzał bez pośpiechu, poza liczeniem segmentów. MG ustala, czy masz czas na spokojne mierzenie.</p>' : '<p>Strzał celowany nastąpi w ostatnim segmencie. Snajperski wymaga pełnych 3 segmentów mierzenia przed strzałem. Seria rozpoczyna się od razu; dalszy ogień można przerwać.</p>'}`,
+        <label>Sposób strzału<select name="shotType">${bow ? '<option value="bowShot">Strzał z łuku — 2 segmenty, 1k20</option>' : hip ? '<option value="hipShot">Dobądź i strzel z biodra — 2 segmenty, +60%, 1k20</option>' : `${outsideCombat ? "" : `<option value="shot">Zwykły — 1 segment</option><option value="aimingOne">Celowany — 2 segmenty, +1k20</option><option value="aimingTwo">Długo celowany — 3 segmenty, +2k20</option>${Object.entries(BURST_MODES).filter(([code]) => supportsBurstMode(weapon, code)).map(([code, mode]) => `<option value="${code}">${mode.name} — ${mode.duration} seg., ${burstSegmentPlan(code, weapon.system.fireRate, weapon.system.currentAmmunition).reduce((a,b)=>a+b,0)} nabojów</option>`).join("")}`}${supportsSniperShot(weapon) ? `<option value="sniperShot" ${requestedMode === "sniperShot" ? "selected" : ""}>Snajperski — ${outsideCombat ? "spokojne mierzenie" : "3 segmenty mierzenia + strzał"}, 3k20</option>` : ""}`}</select></label>
+        ${bow ? '<p>Strzał z łuku rozstrzygniesz w drugim segmencie.</p>' : hip ? `<label>Dobycie do dłoni<select name="grip"><option value="right" ${hipShotGrip(actor) === "right" ? "selected" : ""}>Prawa</option><option value="left" ${hipShotGrip(actor) === "left" ? "selected" : ""}>Lewa</option></select></label><p>Dłoń musi być wolna. Broń zostanie dobyta po 2 segmentach, wtedy rozstrzygniesz strzał z karą +60%.</p>` : outsideCombat ? '<p>Strzał bez pośpiechu, poza liczeniem segmentów. MG ustala, czy masz czas na spokojne mierzenie.</p>' : '<p>Strzał celowany nastąpi w ostatnim segmencie. Snajperski wymaga pełnych 3 segmentów mierzenia przed strzałem. Seria rozpoczyna się od razu; dalszy ogień można przerwać.</p>'}`,
       ok: { label: outsideCombat ? "Warunki strzału" : "Zadeklaruj strzał" }, rejectClose: false, modal: false
     });
     if (!answer) return false;
     if (!allowCombatAction(actor) || !actor.isOwner || (outsideCombat ? game.combat?.started : !prepareActorCombatStatus(actor).canDeclareAction)
       || (hip ? !canDrawAndShoot(actor, weapon) : !usableFirearms(actor).includes(weapon))) return false;
     const target = getAvailableShotTargets(getActorCombatant(actor), actor).find(token => token.id === String(answer.targetTokenId));
-    const modes = hip ? ["hipShot"] : outsideCombat ? ["sniperShot"] : ["shot", "aimingOne", "aimingTwo", ...(supportsSniperShot(weapon) ? ["sniperShot"] : []), ...Object.keys(BURST_MODES).filter(code => supportsBurstMode(weapon, code))];
+    const modes = bow ? ["bowShot"] : hip ? ["hipShot"] : outsideCombat ? ["sniperShot"] : ["shot", "aimingOne", "aimingTwo", ...(supportsSniperShot(weapon) ? ["sniperShot"] : []), ...Object.keys(BURST_MODES).filter(code => supportsBurstMode(weapon, code))];
     if (!target || !modes.includes(answer.shotType)) return false;
     const definition = COMBAT_ACTIONS[answer.shotType];
     let special;
@@ -781,6 +804,8 @@ async function resolveSingleShotOnce(actor, outsideAction = null) {
     catch (error) { ui.notifications.warn(error.message); return false; }
   }
   if (action.actionCode === "sniperShot" && !supportsSniperShot(actor.items.get(shotPreparation.weaponId))) return false;
+  const weaponBeforeConfiguration = actor.items.get(shotPreparation.weaponId);
+  const loadedVariant = weaponBeforeConfiguration?.system.loadedAmmunitionSourceCode;
   const configuration = await selectShotConfiguration(
     actor,
     target,
@@ -795,10 +820,12 @@ async function resolveSingleShotOnce(actor, outsideAction = null) {
   }
 
   const { weapon, skillKey } = configuration;
+  const ammunition = archeryAmmunition(weapon);
+  const armorPenetration = projectileArmorPenetration(weapon);
   const actionStillCurrent = () => {
+    if (configuration.opticalSight && opticalSightForShot(weapon, action.actionCode)?.id !== configuration.opticalSight.id) return false;
     if (!actor.isOwner || (action.actionCode === "hipShot" && !supportsHipShot(weapon))
-      || (action.actionCode === "sniperShot" && (!supportsSniperShot(weapon)
-        || (checkboxIsSelected(configuration.inputs.useOpticalSight) && !weapon.system.hasOpticalSight)))) return false;
+      || (action.actionCode === "sniperShot" && !supportsSniperShot(weapon))) return false;
     if (outsideAction) return !game.combat?.started && actor.isOwner && !isUnconscious(actor)
       && !action.resolved && supportsSniperShot(weapon) && getUsableFirearms(actor).includes(weapon);
     const current = getShotAction(combatant, getSegmentAction(combatant));
@@ -806,7 +833,8 @@ async function resolveSingleShotOnce(actor, outsideAction = null) {
       && !isUnconscious(actor) && isShotTurn(combatant)
       && calculateSegmentTick(game.combat.round, getCombatSegment(game.combat)) === currentTick
       && current?.startedAtTick === action.startedAtTick && !current.resolved && !current.interrupted
-      && getUsableFirearms(actor).includes(weapon);
+      && getUsableFirearms(actor).includes(weapon)
+      && (!ammunition.name || weapon.system.loadedAmmunitionSourceCode === loadedVariant);
   };
   if (!actionStillCurrent()) {
     ui.notifications.warn("Stan broni albo bieżąca akcja zmieniły się. Strzał nie został wykonany.");
@@ -853,7 +881,8 @@ async function resolveSingleShotOnce(actor, outsideAction = null) {
     difficultyPercentage: totalDifficultyPercentage,
     skillLevel,
     spentSkillPointsByDie,
-    reliabilityThreshold: weapon.system.misfireRoll
+    reliabilityThreshold: weapon.system.misfireRoll,
+    canJam: !ammunition.name
   });
   const ammunitionAfterSuccessfulDischarge = Math.max(
     0,
@@ -910,6 +939,8 @@ async function resolveSingleShotOnce(actor, outsideAction = null) {
     flavor: [
       `<strong>Strzał: ${foundry.utils.escapeHTML(actor.name)} → ${foundry.utils.escapeHTML(target.name)}</strong>`,
       `Broń: ${foundry.utils.escapeHTML(weapon.name)}`,
+      ammunition.name ? `${isBow(weapon) ? "Strzała" : "Bełt"}: ${ammunition.name}; zasięg maks. ${configuration.rangeResult?.maximumDistance ?? "nieustalony"} m${ammunition.rangeBonus ? ` (+${ammunition.rangeBonus} m)` : ""}` : null,
+      isCrossbow(weapon) ? `Punkty Przebicia: ${armorPenetration}${ammunition.penetrationBonus ? ` (+${ammunition.penetrationBonus} z bełtu)` : ""}` : null,
       action.reactionId ? `Przygotowany strzał — koszt reakcji: ${action.duration} seg.` : null,
       isSpecialShot(action) ? `Tryb: ${foundry.utils.escapeHTML(COMBAT_ACTIONS[action.actionCode].name)}${outsideAction ? " — poza walką" : ""}` : null,
       `Celowanie: ${aimingBonusDice > 0 ? `+${aimingBonusDice}k20` : "brak"}`,
@@ -927,10 +958,12 @@ async function resolveSingleShotOnce(actor, outsideAction = null) {
       `Próg sukcesu: ${result.successThreshold}`,
       `Kości: ${diceDescription}`,
       pointsLabel,
-      describeJamCheck(naturalResults, weapon.system.misfireRoll),
+      ammunition.name ? null : describeJamCheck(naturalResults, weapon.system.misfireRoll),
       result.requiresJamRoll
         ? "Amunicja: nie odjęto naboju — broń nie wystrzeliła"
-        : `Amunicja: pozostało ${ammunitionAfterSuccessfulDischarge}`,
+        : isBow(weapon) ? `Amunicja: zużyto 1 strzałę, w łuku pozostało ${ammunitionAfterSuccessfulDischarge}`
+          : isCrossbow(weapon) ? `Amunicja: zużyto 1 bełt, w kuszy pozostało ${ammunitionAfterSuccessfulDischarge}`
+          : `Amunicja: pozostało ${ammunitionAfterSuccessfulDischarge}`,
       jamResult ? `Stan broni: ${JAM_STATE_LABELS[jamResult.jamState]}` : "Stan broni: sprawna",
       jamResult ? "Pocisk nie opuścił broni — wynik trafienia nie zadaje obrażeń." : null,
       `<strong>${resolution}</strong>`
@@ -949,7 +982,7 @@ async function resolveSingleShotOnce(actor, outsideAction = null) {
   }
 
   if (shotDischarged && result.testPassed) {
-    await resolveHitConsequences(actor, target, weapon, result, configuration.conditions.calledLocation);
+    await resolveHitConsequences(actor, target, weapon, result, configuration.conditions.calledLocation, armorPenetration);
   }
 
   return true;

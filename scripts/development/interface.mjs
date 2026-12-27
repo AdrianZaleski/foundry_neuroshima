@@ -3,7 +3,17 @@ import { escapeModifierText as escape } from "../effects/modifiers.mjs";
 import { DEVELOPMENT_COSTS } from "./costs.mjs";
 import { quoteDevelopment, prepareDevelopmentPurchase } from "./purchases.mjs";
 
-const pending = new Set();
+import { pendingDevelopment as pending } from "./state.mjs";
+import { openItemAddition } from "../sheets/item-addition.mjs";
+import { quoteSupplement } from "./supplements.mjs";
+
+export async function purchasePerkDevelopment(actor) {
+  if (!actor.isOwner || pending.has(actor.uuid)) return;
+  try {
+    quoteSupplement(actor, "perk");
+    return await openItemAddition(actor, "perk", { developmentPurchase: true });
+  } catch (error) { ui.notifications.warn(error.message); }
+}
 export async function purchaseDevelopment(actor) {
   if (!actor.isOwner || pending.has(actor.uuid)) return;
   pending.add(actor.uuid);
